@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<classpath>
+	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER"/>
+	<classpathentry kind="src" path="CPU Scheduling/PRIO"/>
+	<classpathentry kind="src" path="CPU Scheduling/SJF"/>
+	<classpathentry kind="src" path="Disk Management/SCAN"/>
+	<classpathentry kind="src" path="Disk Management/SSTF"/>
+	<classpathentry kind="output" path="bin"/>
+</classpath>
