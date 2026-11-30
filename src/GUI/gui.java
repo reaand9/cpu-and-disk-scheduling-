@@ -74,6 +74,16 @@ public class gui extends JFrame {
 	private JTextArea txtScanOutput;
 	private HeadGraphPanel graphPanel;
 
+	// SSTF input, KPI & output components
+	private JTextField txtSstfDiskSize;
+	private JTextField txtSstfInitialHead;
+	private JTextField txtSstfRequests;
+	private JLabel lblSstfKpiTotalMovement;
+	private JLabel lblSstfKpiAvgSeek;
+	private JLabel lblSstfKpiTotalStops;
+	private JTextArea txtSstfOutput;
+	private HeadGraphPanel sstfGraphPanel;
+
 	public gui() {
 		System.setProperty("awt.useSystemAAFontSettings", "on");
 		System.setProperty("swing.aatext", "true");
@@ -96,7 +106,7 @@ public class gui extends JFrame {
 		mainContentPanel.add(createSjfPanel(), "SJF");
 		mainContentPanel.add(createPrioPanel(), "PRIO");
 		mainContentPanel.add(createScanPanel(), "SCAN");
-		//mainContentPanel.add(createSSTFPanel(), "SSTF");
+		mainContentPanel.add(createSstfPanel(), "SSTF");
 		mainContentPanel.add(createAboutPanel(), "ABOUT");
 		mainContentPanel.add(createPlaceholderPanel(), "PLACEHOLDER");
 
@@ -377,7 +387,7 @@ public class gui extends JFrame {
 		pillNav.add(createNavLink("SJF", () -> cardLayout.show(mainContentPanel, "SJF")));
 		pillNav.add(createNavLink("Priority", () -> cardLayout.show(mainContentPanel, "PRIO")));
 		pillNav.add(createNavLink("SCAN", () -> cardLayout.show(mainContentPanel, "SCAN")));
-		pillNav.add(createNavLink("SSTF", () -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+		pillNav.add(createNavLink("SSTF", () -> cardLayout.show(mainContentPanel, "SSTF")));
 
 		JPanel centerNavWrapper = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 2));
 		centerNavWrapper.setOpaque(false);
@@ -496,7 +506,7 @@ public class gui extends JFrame {
 				"SSTF Algorithm",
 				"Shortest seek time first • Jewel Chua",
 				ACCENT_TEAL,
-				() -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+				() -> cardLayout.show(mainContentPanel, "SSTF")));
 
 		bottomSection.add(bentoGrid, BorderLayout.CENTER);
 		body.add(bottomSection, BorderLayout.SOUTH);
@@ -758,7 +768,7 @@ public class gui extends JFrame {
 	// =========================================================
 	// 3. SCAN DISK SCHEDULING WORKSPACE (WITH disk.png BELOW RESET)
 	// =========================================================
-		private JPanel createSjfPanel() {
+	private JPanel createSjfPanel() {
 		JPanel panel = new JPanel(new BorderLayout(18, 18));
 		panel.setOpaque(false);
 		panel.setBorder(new EmptyBorder(20, 28, 22, 28));
@@ -1090,7 +1100,7 @@ public class gui extends JFrame {
 		}
 	}
 
-		private JPanel createPrioPanel() {
+	private JPanel createPrioPanel() {
 		JPanel panel = new JPanel(new BorderLayout(18, 18));
 		panel.setOpaque(false);
 		panel.setBorder(new EmptyBorder(20, 28, 22, 28));
@@ -1691,6 +1701,277 @@ public class gui extends JFrame {
 				BorderFactory.createLineBorder(BORDER_HAIRLINE, 1, true),
 				new EmptyBorder(6, 12, 6, 12)));
 		return field;
+	}
+
+	private JPanel createSstfPanel() {
+		JPanel panel = new JPanel(new BorderLayout(18, 18));
+		panel.setOpaque(false);
+		panel.setBorder(new EmptyBorder(20, 28, 22, 28));
+
+		JPanel topBar = new JPanel(new BorderLayout());
+		topBar.setOpaque(false);
+
+		PillButton btnBack = new PillButton("← Back to Overview", BG_SURFACE, BG_PILL, INK_PRIMARY, 10, BORDER_HAIRLINE);
+		btnBack.setPreferredSize(new Dimension(174, 38));
+		btnBack.addActionListener(e -> cardLayout.show(mainContentPanel, "MENU"));
+
+		JPanel centerTitle = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 4));
+		centerTitle.setOpaque(false);
+		JLabel lblHeader = new JLabel("SSTF Disk Scheduling");
+		lblHeader.setFont(new Font("SansSerif", Font.BOLD, 21));
+		lblHeader.setForeground(INK_PRIMARY);
+
+		JLabel lblChip = new JLabel("  SHORTEST SEEK TIME FIRST • FCFS TIE-BREAK  ");
+		lblChip.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblChip.setForeground(INK_PRIMARY);
+		lblChip.setOpaque(true);
+		lblChip.setBackground(ACCENT_PERIWINKLE);
+		lblChip.setBorder(new EmptyBorder(4, 8, 4, 8));
+
+		centerTitle.add(lblHeader);
+		centerTitle.add(lblChip);
+
+		PillButton btnTopSample = new PillButton("Load Sample", ACCENT_PERIWINKLE, ACCENT_PERIWINKLE_HOVER, INK_PRIMARY, 10);
+		btnTopSample.setPreferredSize(new Dimension(135, 38));
+		btnTopSample.addActionListener(e -> loadSstfSampleData());
+
+		topBar.add(btnBack, BorderLayout.WEST);
+		topBar.add(centerTitle, BorderLayout.CENTER);
+		topBar.add(btnTopSample, BorderLayout.EAST);
+		panel.add(topBar, BorderLayout.NORTH);
+
+		// Left Input Card (Form on top + disk.png diagram below Reset/Clear)
+		RoundedContainer inputCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		inputCard.setLayout(new BorderLayout(0, 12));
+		inputCard.setPreferredSize(new Dimension(340, 0));
+		inputCard.setBorder(new EmptyBorder(20, 22, 16, 22));
+
+		JPanel formPanel = new JPanel(new GridBagLayout());
+		formPanel.setOpaque(false);
+		GridBagConstraints gbc = new GridBagConstraints();
+		gbc.fill = GridBagConstraints.HORIZONTAL;
+		gbc.weightx = 1.0;
+		gbc.gridx = 0;
+
+		JLabel lblFormTitle = new JLabel("Simulation Parameters");
+		lblFormTitle.setFont(new Font("SansSerif", Font.BOLD, 17));
+		lblFormTitle.setForeground(INK_PRIMARY);
+		gbc.gridy = 0;
+		gbc.insets = new Insets(0, 0, 12, 0);
+		formPanel.add(lblFormTitle, gbc);
+
+		gbc.gridy = 1;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Disk Size (default 200)"), gbc);
+		gbc.gridy = 2;
+		gbc.insets = new Insets(0, 0, 10, 0);
+		txtSstfDiskSize = createStyledTextField("200");
+		formPanel.add(txtSstfDiskSize, gbc);
+
+		gbc.gridy = 3;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Initial Head Position (0 to N-1)"), gbc);
+		gbc.gridy = 4;
+		gbc.insets = new Insets(0, 0, 10, 0);
+		txtSstfInitialHead = createStyledTextField("");
+		formPanel.add(txtSstfInitialHead, gbc);
+
+		gbc.gridy = 5;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Request Queue (comma or space separated)"), gbc);
+		gbc.gridy = 6;
+		gbc.insets = new Insets(0, 0, 14, 0);
+		txtSstfRequests = createStyledTextField("");
+		formPanel.add(txtSstfRequests, gbc);
+
+		PillButton btnCompute = new PillButton("Compute SSTF", INK_PRIMARY, INK_PRIMARY_HOVER, Color.WHITE, 10);
+		btnCompute.setPreferredSize(new Dimension(0, 42));
+		btnCompute.addActionListener(e -> runSstfSimulation());
+
+		PillButton btnClear = new PillButton("Reset / Clear", BG_SURFACE, BG_PILL, INK_SECONDARY, 10, BORDER_HAIRLINE);
+		btnClear.setPreferredSize(new Dimension(0, 36));
+		btnClear.addActionListener(e -> clearSstfFields());
+
+		gbc.gridy = 7;
+		gbc.insets = new Insets(2, 0, 8, 0);
+		formPanel.add(btnCompute, gbc);
+
+		gbc.gridy = 8;
+		gbc.insets = new Insets(0, 0, 0, 0);
+		formPanel.add(btnClear, gbc);
+
+		inputCard.add(formPanel, BorderLayout.NORTH);
+
+		// disk.png Diagram Section directly below Reset / Clear
+		JPanel diagramWrapper = new JPanel(new BorderLayout(0, 6));
+		diagramWrapper.setOpaque(false);
+		diagramWrapper.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER_HAIRLINE),
+				new EmptyBorder(10, 0, 0, 0)));
+
+		JLabel lblDiagramCaption = new JLabel("DISK PLATTER & CYLINDER GEOMETRY");
+		lblDiagramCaption.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblDiagramCaption.setForeground(INK_TERTIARY);
+		diagramWrapper.add(lblDiagramCaption, BorderLayout.NORTH);
+
+		DiskDiagramPanel diagramPanel = new DiskDiagramPanel();
+		diagramWrapper.add(diagramPanel, BorderLayout.CENTER);
+
+		inputCard.add(diagramWrapper, BorderLayout.CENTER);
+		panel.add(inputCard, BorderLayout.WEST);
+
+		// Right Output Area
+		JPanel rightArea = new JPanel(new BorderLayout(0, 14));
+		rightArea.setOpaque(false);
+
+		JPanel kpiRow = new JPanel(new GridLayout(1, 3, 14, 0));
+		kpiRow.setOpaque(false);
+
+		lblSstfKpiTotalMovement = new JLabel("—");
+		lblSstfKpiAvgSeek = new JLabel("—");
+		lblSstfKpiTotalStops = new JLabel("—");
+
+		kpiRow.add(createKpiCard("TOTAL HEAD MOVEMENT", lblSstfKpiTotalMovement, INK_PRIMARY));
+		kpiRow.add(createKpiCard("AVERAGE SEEK DISTANCE", lblSstfKpiAvgSeek, ACCENT_COBALT));
+		kpiRow.add(createKpiCard("TOTAL PATH STOPS", lblSstfKpiTotalStops, ACCENT_TEAL));
+
+		rightArea.add(kpiRow, BorderLayout.NORTH);
+
+		JPanel visualsGrid = new JPanel(new GridLayout(2, 1, 0, 14));
+		visualsGrid.setOpaque(false);
+
+		RoundedContainer graphCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		graphCard.setLayout(new BorderLayout(0, 4));
+		graphCard.setBorder(new EmptyBorder(14, 18, 14, 18));
+
+		JLabel lblGraphTitle = new JLabel("HEAD MOVEMENT PATH VISUALIZATION");
+		lblGraphTitle.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblGraphTitle.setForeground(INK_TERTIARY);
+		graphCard.add(lblGraphTitle, BorderLayout.NORTH);
+
+		sstfGraphPanel = new HeadGraphPanel();
+		graphCard.add(sstfGraphPanel, BorderLayout.CENTER);
+
+		RoundedContainer logCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		logCard.setLayout(new BorderLayout(0, 8));
+		logCard.setBorder(new EmptyBorder(14, 18, 14, 18));
+
+		JLabel lblLogTitle = new JLabel("SEEK SEQUENCE & STEP COMPUTATIONS");
+		lblLogTitle.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblLogTitle.setForeground(INK_TERTIARY);
+		logCard.add(lblLogTitle, BorderLayout.NORTH);
+
+		txtSstfOutput = new JTextArea();
+		txtSstfOutput.setEditable(false);
+		txtSstfOutput.setFont(new Font("Consolas", Font.PLAIN, 13));
+		txtSstfOutput.setForeground(INK_PRIMARY);
+		txtSstfOutput.setBackground(BG_CANVAS);
+		txtSstfOutput.setBorder(new EmptyBorder(10, 12, 10, 12));
+
+		JScrollPane scrollOutput = new JScrollPane(txtSstfOutput);
+		scrollOutput.setBorder(BorderFactory.createLineBorder(BORDER_HAIRLINE));
+		logCard.add(scrollOutput, BorderLayout.CENTER);
+
+		visualsGrid.add(graphCard);
+		visualsGrid.add(logCard);
+		rightArea.add(visualsGrid, BorderLayout.CENTER);
+
+		panel.add(rightArea, BorderLayout.CENTER);
+		return panel;
+	}
+
+	private void runSstfSimulation() {
+		try {
+			String diskText = txtSstfDiskSize.getText().trim();
+			int diskSize = 200;
+			if (!diskText.isEmpty()) {
+				diskSize = Integer.parseInt(diskText);
+				if (diskSize <= 1) {
+					showError("Disk Size must be greater than 1.");
+					return;
+				}
+			} else {
+				txtSstfDiskSize.setText("200");
+			}
+
+			String headText = txtSstfInitialHead.getText().trim();
+			if (headText.isEmpty()) {
+				showError("Initial Head Position cannot be empty.");
+				return;
+			}
+			int initialHead = Integer.parseInt(headText);
+			if (initialHead < 0 || initialHead >= diskSize) {
+				showError("Initial Head Position must be between 0 and " + (diskSize - 1) + ".");
+				return;
+			}
+
+			String reqText = txtSstfRequests.getText().trim();
+			if (reqText.isEmpty()) {
+				showError("Request Queue cannot be empty.");
+				return;
+			}
+
+			String[] parts = reqText.split("[,\\s]+");
+			List<Integer> requests = new ArrayList<>();
+			for (String part : parts) {
+				int val = Integer.parseInt(part);
+				if (val < 0 || val >= diskSize) {
+					showError("Request '" + val + "' is out of range (0 to " + (diskSize - 1) + ").");
+					return;
+				}
+				requests.add(val);
+			}
+
+			Main_SSTF.SstfResult res = Main_SSTF.computeSSTF(initialHead, requests);
+			int[] seq = res.seekSequence;
+			int[] steps = res.stepMovements;
+			int seqCount = seq.length;
+
+			lblSstfKpiTotalMovement.setText(res.totalHeadMovement + " cyl");
+			lblSstfKpiAvgSeek.setText(String.format("%.2f cyl", res.averageSeekDistance));
+			lblSstfKpiTotalStops.setText(seqCount + " stops");
+
+			StringBuilder sb = new StringBuilder();
+			sb.append("Initial Head Position: ").append(initialHead).append("\n");
+			sb.append("Order of Service (Seek Sequence):\n").append(initialHead);
+			for (int c : seq) {
+				sb.append(" -> ").append(c);
+			}
+			sb.append("\n\nHead Movement per Step:\n");
+			int prev = initialHead;
+			for (int i = 0; i < seqCount; i++) {
+				sb.append(String.format("Step %-2d: |%3d - %3d| = %d\n", (i + 1), seq[i], prev, steps[i]));
+				prev = seq[i];
+			}
+			sb.append("\nTotal Head Movement = ").append(res.totalHeadMovement).append("\n");
+			sb.append(String.format("Average Seek Distance = %d / %d = %.2f\n",
+					res.totalHeadMovement, seqCount, res.averageSeekDistance));
+
+			txtSstfOutput.setText(sb.toString());
+			txtSstfOutput.setCaretPosition(0);
+
+			sstfGraphPanel.setGraphData(diskSize, initialHead, seq, seqCount);
+
+		} catch (NumberFormatException ex) {
+			showError("Invalid input detected. Please enter whole numbers only.");
+		}
+	}
+
+	private void loadSstfSampleData() {
+		txtSstfDiskSize.setText("200");
+		txtSstfInitialHead.setText("53");
+		txtSstfRequests.setText("98, 183, 37, 122, 14, 124, 65, 67");
+	}
+
+	private void clearSstfFields() {
+		txtSstfDiskSize.setText("200");
+		txtSstfInitialHead.setText("");
+		txtSstfRequests.setText("");
+		txtSstfOutput.setText("");
+		lblSstfKpiTotalMovement.setText("—");
+		lblSstfKpiAvgSeek.setText("—");
+		lblSstfKpiTotalStops.setText("—");
+		sstfGraphPanel.clearGraph();
 	}
 
 	// =========================================================
