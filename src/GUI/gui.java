@@ -82,6 +82,7 @@ public class gui extends JFrame {
 		mainContentPanel.add(createMainMenuPanel(), "MENU");
 		mainContentPanel.add(createSjfPanel(), "SJF");
 		mainContentPanel.add(createScanPanel(), "SCAN");
+		//mainContentPanel.add(createSSTFPanel(), "SSTF");
 		mainContentPanel.add(createAboutPanel(), "ABOUT");
 		mainContentPanel.add(createPlaceholderPanel(), "PLACEHOLDER");
 
