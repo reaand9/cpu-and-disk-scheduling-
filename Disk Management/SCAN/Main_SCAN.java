@@ -6,8 +6,8 @@ public class Main_SCAN {
 	// variables for inputs and results
 	private int diskSize;
 	private int initialHead;
-	private String direction;
-	private int[] requests;
+	private String direction; 
+	private int[] requests; 
 	private int requestCount;
 	private int[] seekSequence;
 	private int[] stepMovements;
@@ -54,8 +54,8 @@ public class Main_SCAN {
 	public void computeSCAN() {
 		int[] left = new int[requestCount + 1]; // dito ung requests n mas mababa sa initial head
 		int[] right = new int[requestCount + 1]; // dito ung requests n mas malaki sa initial head
-		int leftCount = 0;
-		int rightCount = 0;
+		int leftCount = 0; // count of requests on the left side of initial head
+		int rightCount = 0; // count of requests on the right side of initial head
 		boolean hasZeroRequest = false; // if merong 0
 		boolean hasMaxRequest = false; // if merong last cylinder request (diskSize - 1)
 
@@ -94,70 +94,71 @@ public class Main_SCAN {
 
 		int currentHead = initialHead;
 		int distance = 0;
-		String currentDir = direction;
+		String currentDir = direction; // 
 
 		// run two passes depending on initial direction
 		for (int run = 0; run < 2; run++) {
 			if (currentDir.equalsIgnoreCase("Left")) {
 				// serve left side from highest to lowest
-				for (int i = leftCount - 1; i >= 0; i--) {
-					int curTrack = left[i];
-					seekSequence[sequenceCount] = curTrack;
-					distance = Math.abs(curTrack - currentHead);
-					stepMovements[sequenceCount] = distance;
-					totalHeadMovement += distance;
-					currentHead = curTrack;
-					sequenceCount++;
+				for (int i = leftCount - 1; i >= 0; i--) { // habang mas malaki pa yung leftcount magdecrement after each loop
+					int curTrack = left[i]; // where the head is currently moving to
+					seekSequence[sequenceCount] = curTrack; // store the current track in the seek sequence
+					distance = Math.abs(curTrack - currentHead); // compute the distance from current head to the current track
+					stepMovements[sequenceCount] = distance; // store the distance in the step movements array
+					totalHeadMovement += distance; // add the distance to the total head movement
+					currentHead = curTrack; // update the current head position to the current track
+					sequenceCount++; // increment the sequence count for the next step
 				}
-				currentDir = "Right";
-			} else if (currentDir.equalsIgnoreCase("Right")) {
+				currentDir = "Right"; // switch direction for the next pass
+			} 
+			else if (currentDir.equalsIgnoreCase("Right")) {
 				// serve right side from lowest to highest
 				for (int i = 0; i < rightCount; i++) {
-					int curTrack = right[i];
-					seekSequence[sequenceCount] = curTrack;
-					distance = Math.abs(curTrack - currentHead);
-					stepMovements[sequenceCount] = distance;
-					totalHeadMovement += distance;
-					currentHead = curTrack;
-					sequenceCount++;
+					int curTrack = right[i]; // where the head is currently moving to
+					seekSequence[sequenceCount] = curTrack; // store the current track in the seek sequence
+					distance = Math.abs(curTrack - currentHead); // compute the distance from current head to the current track
+					stepMovements[sequenceCount] = distance; // store the distance in the step movements array
+					totalHeadMovement += distance; // add the distance to the total head movement
+					currentHead = curTrack; // update the current head position to the current track
+					sequenceCount++; // increment the sequence count for the next step
 				}
-				currentDir = "Left";
+				currentDir = "Left"; // switch direction for the next pass
 			}
 		}
 
 		// compute average seek distance
 		if (requestCount > 0) {
-			averageSeekDistance = (double) totalHeadMovement / requestCount;
+			averageSeekDistance = (double) totalHeadMovement / requestCount; // compute average seek distance only if there are requests to serve
 		}
 	}
 
-	// display output in terminal with each step distance computation
+	// DISPLAY RESULTS
 	public void printResults() {
 		System.out.println("\n--- SCAN DISK SCHEDULING RESULTS (INITIAL DIRECTION: " + direction.toUpperCase() + ") ---");
 		System.out.println("Disk Size: " + diskSize + " (Cylinders 0 to " + (diskSize - 1) + ")");
 		System.out.println("Initial Head Position: " + initialHead);
 		System.out.print("Order of Service (Seek Sequence): " + initialHead);
-		for (int i = 0; i < sequenceCount; i++) {
-			System.out.print(" -> " + seekSequence[i]);
+		for (int i = 0; i < sequenceCount; i++) { // print the seek sequence starting from the initial head position
+			System.out.print(" -> " + seekSequence[i]); 
 		}
 		System.out.println();
 
 		System.out.println("\nHead Movement Computation per Step:");
-		int prev = initialHead;
-		for (int i = 0; i < sequenceCount; i++) {
-			System.out.println("Step " + (i + 1) + ": |" + seekSequence[i] + " - " + prev + "| = " + stepMovements[i]);
-			prev = seekSequence[i];
+		int prev = initialHead; // initialize previous head position to the initial head
+		for (int i = 0; i < sequenceCount; i++) { // print the computation of head movement for each step
+			System.out.println("Step " + (i + 1) + ": |" + seekSequence[i] + " - " + prev + "| = " + stepMovements[i]); // compute the absolute difference between the current track and the previous head position
+			prev = seekSequence[i]; // update previous head position to the current track for the next iteration
 		}
 
 		System.out.print("\nTotal Head Movement = ");
-		for (int i = 0; i < sequenceCount; i++) {
-			System.out.print(stepMovements[i]);
-			if (i < sequenceCount - 1) {
+		for (int i = 0; i < sequenceCount; i++) { // print the total head movement computation
+			System.out.print(stepMovements[i]); // print each step movement
+			if (i < sequenceCount - 1) { // if not the last step, print a plus sign for addition
 				System.out.print(" + ");
 			}
 		}
-		System.out.println(" = " + totalHeadMovement);
-		System.out.printf("Average Seek Distance = %d / %d = %.2f\n", totalHeadMovement, requestCount, averageSeekDistance);
+		System.out.println(" = " + totalHeadMovement); // print the total head movement result
+		System.out.printf("Average Seek Distance = %d / %d = %.2f\n", totalHeadMovement, requestCount, averageSeekDistance); // print the average seek distance result
 	}
 
 	public static void main(String[] args) {
