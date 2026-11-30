@@ -1,5 +1,6 @@
 package GUI;
 
+import CPUScheduling.PRIO.Main_PRIO;
 import CPUScheduling.SJF.Main_SJF;
 import DiskManagement.SCAN.Main_SCAN;
 import java.awt.*;
@@ -48,6 +49,18 @@ public class gui extends JFrame {
 	private JTextArea txtSjfOutput;
 	private SjfGanttPanel sjfGanttPanel;
 
+	// PRIO input, KPI & output components
+	private JTextField txtPrioPids;
+	private JTextField txtPrioArrivals;
+	private JTextField txtPrioBursts;
+	private JTextField txtPrioPriorities;
+	private JCheckBox chkPrioPreemptive;
+	private JLabel lblPrioKpiAvgWait;
+	private JLabel lblPrioKpiAvgTat;
+	private JLabel lblPrioKpiTotalTime;
+	private JTextArea txtPrioOutput;
+	private PrioGanttPanel prioGanttPanel;
+
 	// SCAN input components
 	private JTextField txtDiskSize;
 	private JTextField txtInitialHead;
@@ -81,6 +94,7 @@ public class gui extends JFrame {
 
 		mainContentPanel.add(createMainMenuPanel(), "MENU");
 		mainContentPanel.add(createSjfPanel(), "SJF");
+		mainContentPanel.add(createPrioPanel(), "PRIO");
 		mainContentPanel.add(createScanPanel(), "SCAN");
 		//mainContentPanel.add(createSSTFPanel(), "SSTF");
 		mainContentPanel.add(createAboutPanel(), "ABOUT");
@@ -361,7 +375,7 @@ public class gui extends JFrame {
 		RoundedContainer pillNav = new RoundedContainer(22, BG_PILL, BORDER_HAIRLINE);
 		pillNav.setLayout(new FlowLayout(FlowLayout.CENTER, 6, 4));
 		pillNav.add(createNavLink("SJF", () -> cardLayout.show(mainContentPanel, "SJF")));
-		pillNav.add(createNavLink("Priority", () -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+		pillNav.add(createNavLink("Priority", () -> cardLayout.show(mainContentPanel, "PRIO")));
 		pillNav.add(createNavLink("SCAN", () -> cardLayout.show(mainContentPanel, "SCAN")));
 		pillNav.add(createNavLink("SSTF", () -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
 
@@ -466,9 +480,9 @@ public class gui extends JFrame {
 		bentoGrid.add(createBentoModuleCard(
 				"CPU • MODULE",
 				"Priority Scheduling",
-				"Preemptive priority queue • Hazmene Taguinod",
+				"Preemptive / non-preemptive queue • Hazmene Taguinod",
 				ACCENT_COBALT,
-				() -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+				() -> cardLayout.show(mainContentPanel, "PRIO")));
 
 		bentoGrid.add(createBentoModuleCard(
 				"DISK • MODULE",
@@ -1071,6 +1085,383 @@ public class gui extends JFrame {
 			g2.setFont(new Font("Consolas", Font.PLAIN, 11));
 			g2.setColor(INK_SECONDARY);
 			g2.drawString(String.valueOf(totalTime), padX + availW - 6, barY + barH + 16);
+
+			g2.dispose();
+		}
+	}
+
+		private JPanel createPrioPanel() {
+		JPanel panel = new JPanel(new BorderLayout(18, 18));
+		panel.setOpaque(false);
+		panel.setBorder(new EmptyBorder(20, 28, 22, 28));
+
+		JPanel topBar = new JPanel(new BorderLayout());
+		topBar.setOpaque(false);
+
+		PillButton btnBack = new PillButton("← Back to Overview", BG_SURFACE, BG_PILL, INK_PRIMARY, 10, BORDER_HAIRLINE);
+		btnBack.setPreferredSize(new Dimension(174, 38));
+		btnBack.addActionListener(e -> cardLayout.show(mainContentPanel, "MENU"));
+
+		JPanel centerTitle = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 4));
+		centerTitle.setOpaque(false);
+		JLabel lblHeader = new JLabel("Priority Scheduling (PRIO)");
+		lblHeader.setFont(new Font("SansSerif", Font.BOLD, 21));
+		lblHeader.setForeground(INK_PRIMARY);
+
+		JLabel lblChip = new JLabel("  CPU SCHEDULING • LOWER # = HIGHER PRIO  ");
+		lblChip.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblChip.setForeground(INK_PRIMARY);
+		lblChip.setOpaque(true);
+		lblChip.setBackground(ACCENT_PERIWINKLE);
+		lblChip.setBorder(new EmptyBorder(4, 8, 4, 8));
+
+		centerTitle.add(lblHeader);
+		centerTitle.add(lblChip);
+
+		PillButton btnTopSample = new PillButton("Load Sample", ACCENT_PERIWINKLE, ACCENT_PERIWINKLE_HOVER, INK_PRIMARY, 10);
+		btnTopSample.setPreferredSize(new Dimension(135, 38));
+		btnTopSample.addActionListener(e -> loadPrioSampleData());
+
+		topBar.add(btnBack, BorderLayout.WEST);
+		topBar.add(centerTitle, BorderLayout.CENTER);
+		topBar.add(btnTopSample, BorderLayout.EAST);
+		panel.add(topBar, BorderLayout.NORTH);
+
+		// Left Input Card
+		RoundedContainer inputCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		inputCard.setLayout(new BorderLayout(0, 12));
+		inputCard.setPreferredSize(new Dimension(340, 0));
+		inputCard.setBorder(new EmptyBorder(20, 22, 16, 22));
+
+		JPanel formPanel = new JPanel(new GridBagLayout());
+		formPanel.setOpaque(false);
+		GridBagConstraints gbc = new GridBagConstraints();
+		gbc.fill = GridBagConstraints.HORIZONTAL;
+		gbc.weightx = 1.0;
+		gbc.gridx = 0;
+
+		JLabel lblFormTitle = new JLabel("Process Parameters");
+		lblFormTitle.setFont(new Font("SansSerif", Font.BOLD, 17));
+		lblFormTitle.setForeground(INK_PRIMARY);
+		gbc.gridy = 0;
+		gbc.insets = new Insets(0, 0, 12, 0);
+		formPanel.add(lblFormTitle, gbc);
+
+		gbc.gridy = 1;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Process IDs"), gbc);
+		gbc.gridy = 2;
+		gbc.insets = new Insets(0, 0, 10, 0);
+		txtPrioPids = createStyledTextField("P1, P2, P3, P4");
+		formPanel.add(txtPrioPids, gbc);
+
+		gbc.gridy = 3;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Arrival Times"), gbc);
+		gbc.gridy = 4;
+		gbc.insets = new Insets(0, 0, 10, 0);
+		txtPrioArrivals = createStyledTextField("");
+		formPanel.add(txtPrioArrivals, gbc);
+
+		gbc.gridy = 5;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Burst Times"), gbc);
+		gbc.gridy = 6;
+		gbc.insets = new Insets(0, 0, 10, 0);
+		txtPrioBursts = createStyledTextField("");
+		formPanel.add(txtPrioBursts, gbc);
+
+		gbc.gridy = 7;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Priority Values (lower = higher priority)"), gbc);
+		gbc.gridy = 8;
+		gbc.insets = new Insets(0, 0, 10, 0);
+		txtPrioPriorities = createStyledTextField("");
+		formPanel.add(txtPrioPriorities, gbc);
+
+		chkPrioPreemptive = new JCheckBox("Preemptive Mode");
+		chkPrioPreemptive.setFont(new Font("SansSerif", Font.BOLD, 13));
+		chkPrioPreemptive.setForeground(INK_PRIMARY);
+		chkPrioPreemptive.setOpaque(false);
+		chkPrioPreemptive.setSelected(true);
+		gbc.gridy = 9;
+		gbc.insets = new Insets(0, 0, 12, 0);
+		formPanel.add(chkPrioPreemptive, gbc);
+
+		PillButton btnCompute = new PillButton("Compute Priority", INK_PRIMARY, INK_PRIMARY_HOVER, Color.WHITE, 10);
+		btnCompute.setPreferredSize(new Dimension(0, 42));
+		btnCompute.addActionListener(e -> runPrioSimulation());
+
+		PillButton btnClear = new PillButton("Reset / Clear", BG_SURFACE, BG_PILL, INK_SECONDARY, 10, BORDER_HAIRLINE);
+		btnClear.setPreferredSize(new Dimension(0, 36));
+		btnClear.addActionListener(e -> clearPrioFields());
+
+		gbc.gridy = 10;
+		gbc.insets = new Insets(2, 0, 8, 0);
+		formPanel.add(btnCompute, gbc);
+
+		gbc.gridy = 11;
+		gbc.insets = new Insets(0, 0, 0, 0);
+		formPanel.add(btnClear, gbc);
+
+		inputCard.add(formPanel, BorderLayout.NORTH);
+		panel.add(inputCard, BorderLayout.WEST);
+
+		// Right Output Area
+		JPanel rightArea = new JPanel(new BorderLayout(0, 14));
+		rightArea.setOpaque(false);
+
+		JPanel kpiRow = new JPanel(new GridLayout(1, 3, 14, 0));
+		kpiRow.setOpaque(false);
+
+		lblPrioKpiAvgWait = new JLabel("—");
+		lblPrioKpiAvgTat = new JLabel("—");
+		lblPrioKpiTotalTime = new JLabel("—");
+
+		kpiRow.add(createKpiCard("AVG WAITING TIME", lblPrioKpiAvgWait, INK_PRIMARY));
+		kpiRow.add(createKpiCard("AVG TURNAROUND TIME", lblPrioKpiAvgTat, ACCENT_COBALT));
+		kpiRow.add(createKpiCard("TOTAL CPU TIME", lblPrioKpiTotalTime, ACCENT_TEAL));
+
+		rightArea.add(kpiRow, BorderLayout.NORTH);
+
+		JPanel visualsGrid = new JPanel(new GridLayout(2, 1, 0, 14));
+		visualsGrid.setOpaque(false);
+
+		RoundedContainer ganttCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		ganttCard.setLayout(new BorderLayout(0, 4));
+		ganttCard.setBorder(new EmptyBorder(14, 18, 14, 18));
+
+		JLabel lblGanttTitle = new JLabel("GANTT CHART TIMELINE (1 UNIT PER TICK)");
+		lblGanttTitle.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblGanttTitle.setForeground(INK_TERTIARY);
+		ganttCard.add(lblGanttTitle, BorderLayout.NORTH);
+
+		prioGanttPanel = new PrioGanttPanel();
+		ganttCard.add(prioGanttPanel, BorderLayout.CENTER);
+
+		RoundedContainer logCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		logCard.setLayout(new BorderLayout(0, 8));
+		logCard.setBorder(new EmptyBorder(14, 18, 14, 18));
+
+		JLabel lblLogTitle = new JLabel("EXECUTION TIMELINE & PROCESS METRICS");
+		lblLogTitle.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblLogTitle.setForeground(INK_TERTIARY);
+		logCard.add(lblLogTitle, BorderLayout.NORTH);
+
+		txtPrioOutput = new JTextArea();
+		txtPrioOutput.setEditable(false);
+		txtPrioOutput.setFont(new Font("Consolas", Font.PLAIN, 13));
+		txtPrioOutput.setForeground(INK_PRIMARY);
+		txtPrioOutput.setBackground(BG_CANVAS);
+		txtPrioOutput.setBorder(new EmptyBorder(10, 12, 10, 12));
+
+		JScrollPane scrollOutput = new JScrollPane(txtPrioOutput);
+		scrollOutput.setBorder(BorderFactory.createLineBorder(BORDER_HAIRLINE));
+		logCard.add(scrollOutput, BorderLayout.CENTER);
+
+		visualsGrid.add(ganttCard);
+		visualsGrid.add(logCard);
+		rightArea.add(visualsGrid, BorderLayout.CENTER);
+
+		panel.add(rightArea, BorderLayout.CENTER);
+		return panel;
+	}
+
+	private void runPrioSimulation() {
+		try {
+			String atText = txtPrioArrivals.getText().trim();
+			String btText = txtPrioBursts.getText().trim();
+			String prText = txtPrioPriorities.getText().trim();
+
+			if (atText.isEmpty() || btText.isEmpty() || prText.isEmpty()) {
+				showError("Arrival Times, Burst Times, and Priority values cannot be empty.");
+				return;
+			}
+
+			String[] atParts = atText.split("[,\\s]+");
+			String[] btParts = btText.split("[,\\s]+");
+			String[] prParts = prText.split("[,\\s]+");
+
+			if (atParts.length != btParts.length || btParts.length != prParts.length) {
+				showError("Arrival Times (" + atParts.length + "), Burst Times (" + btParts.length
+						+ "), and Priorities (" + prParts.length + ") must have the same count.");
+				return;
+			}
+
+			String pidText = txtPrioPids.getText().trim();
+			String[] pidParts = pidText.isEmpty() ? new String[0] : pidText.split("[,\\s]+");
+
+			List<Main_PRIO.ProcessItem> input = new ArrayList<>();
+			for (int i = 0; i < btParts.length; i++) {
+				int at = Integer.parseInt(atParts[i]);
+				int bt = Integer.parseInt(btParts[i]);
+				int pr = Integer.parseInt(prParts[i]);
+				if (at < 0) {
+					showError("Arrival Time must be 0 or greater (found " + at + ").");
+					return;
+				}
+				if (bt <= 0) {
+					showError("Burst Time must be greater than 0 (found " + bt + ").");
+					return;
+				}
+				String pid = (i < pidParts.length && !pidParts[i].isEmpty()) ? pidParts[i] : ("P" + (i + 1));
+				input.add(new Main_PRIO.ProcessItem(pid, at, bt, pr));
+			}
+
+			boolean preemptive = chkPrioPreemptive.isSelected();
+			Main_PRIO.ScheduleResult result = Main_PRIO.runPriorityScheduling(input, preemptive);
+
+			double totalWait = 0;
+			double totalTat = 0;
+			int maxCt = 0;
+			for (Main_PRIO.ProcessItem p : result.processes) {
+				totalWait += p.waitingTime;
+				totalTat += p.turnaroundTime;
+				if (p.completionTime > maxCt) {
+					maxCt = p.completionTime;
+				}
+			}
+			int count = result.processes.size();
+			double avgWait = count > 0 ? totalWait / count : 0;
+			double avgTat = count > 0 ? totalTat / count : 0;
+
+			lblPrioKpiAvgWait.setText(String.format("%.2f u", avgWait));
+			lblPrioKpiAvgTat.setText(String.format("%.2f u", avgTat));
+			lblPrioKpiTotalTime.setText(maxCt + " u");
+
+			StringBuilder sb = new StringBuilder();
+			sb.append("Mode: ").append(preemptive ? "Preemptive" : "Non-Preemptive").append("\n");
+			sb.append("Tick Timeline:\n");
+			for (int i = 0; i < result.ganttOrder.size(); i++) {
+				if (i > 0) sb.append(" -> ");
+				sb.append(result.ganttOrder.get(i));
+			}
+			sb.append("\n\nPID    AT    BT    PRIO  ST    CT    TAT   WT\n");
+			sb.append("----------------------------------------------\n");
+			for (Main_PRIO.ProcessItem p : result.processes) {
+				sb.append(String.format("%-6s %-5d %-5d %-5d %-5d %-5d %-5d %-5d%n",
+						p.pid, p.arrivalTime, p.burstTime, p.priority,
+						p.startTime, p.completionTime, p.turnaroundTime, p.waitingTime));
+			}
+			sb.append(String.format("%nAverage Waiting Time    = %.2f%n", avgWait));
+			sb.append(String.format("Average Turnaround Time = %.2f%n", avgTat));
+
+			txtPrioOutput.setText(sb.toString());
+			txtPrioOutput.setCaretPosition(0);
+
+			prioGanttPanel.setTimeline(result.ganttOrder);
+
+		} catch (NumberFormatException ex) {
+			showError("Invalid input detected. Please enter whole numbers for Arrival, Burst, and Priority.");
+		}
+	}
+
+	private void loadPrioSampleData() {
+		txtPrioPids.setText("P1, P2, P3, P4");
+		txtPrioArrivals.setText("0, 1, 2, 4");
+		txtPrioBursts.setText("5, 3, 2, 4");
+		txtPrioPriorities.setText("3, 1, 2, 1");
+	}
+
+	private void clearPrioFields() {
+		txtPrioPids.setText("P1, P2, P3, P4");
+		txtPrioArrivals.setText("");
+		txtPrioBursts.setText("");
+		txtPrioPriorities.setText("");
+		chkPrioPreemptive.setSelected(true);
+		txtPrioOutput.setText("");
+		lblPrioKpiAvgWait.setText("—");
+		lblPrioKpiAvgTat.setText("—");
+		lblPrioKpiTotalTime.setText("—");
+		prioGanttPanel.clearTimeline();
+	}
+
+	private class PrioGanttPanel extends JPanel {
+		private List<String> ticks = new ArrayList<>();
+
+		public PrioGanttPanel() {
+			setOpaque(false);
+		}
+
+		public void setTimeline(List<String> ticks) {
+			this.ticks = ticks != null ? ticks : new ArrayList<>();
+			repaint();
+		}
+
+		public void clearTimeline() {
+			this.ticks = new ArrayList<>();
+			repaint();
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			super.paintComponent(g);
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+			if (ticks.isEmpty()) {
+				g2.setColor(INK_TERTIARY);
+				g2.setFont(new Font("SansSerif", Font.PLAIN, 13));
+				String msg = "Enter Arrival, Burst, and Priority values (or click 'Load Sample') to draw the Gantt chart.";
+				FontMetrics fm = g2.getFontMetrics();
+				g2.drawString(msg, Math.max(20, (getWidth() - fm.stringWidth(msg)) / 2), getHeight() / 2);
+				g2.dispose();
+				return;
+			}
+
+			int totalUnits = ticks.size();
+			int padX = 24;
+			int barY = Math.max(24, (getHeight() - 56) / 2);
+			int barH = 42;
+			int availW = Math.max(10, getWidth() - padX * 2);
+
+			Color[] palette = {
+				new Color(219, 234, 254),
+				new Color(204, 251, 241),
+				new Color(237, 233, 254),
+				new Color(254, 243, 199)
+			};
+
+			// Merge adjacent identical PID ticks into blocks
+			int start = 0;
+			int colorIdx = 0;
+			g2.setFont(new Font("SansSerif", Font.BOLD, 12));
+			while (start < totalUnits) {
+				String pid = ticks.get(start);
+				int end = start + 1;
+				while (end < totalUnits && ticks.get(end).equals(pid)) {
+					end++;
+				}
+
+				int x1 = padX + (int) (((double) start / totalUnits) * availW);
+				int x2 = padX + (int) (((double) end / totalUnits) * availW);
+				int w = Math.max(2, x2 - x1);
+
+				g2.setColor(palette[colorIdx++ % palette.length]);
+				g2.fill(new RoundRectangle2D.Float(x1, barY, w, barH, 8, 8));
+
+				g2.setColor(INK_PRIMARY);
+				g2.draw(new RoundRectangle2D.Float(x1, barY, w, barH, 8, 8));
+
+				String label = pid + " (" + (end - start) + ")";
+				FontMetrics fm = g2.getFontMetrics();
+				if (fm.stringWidth(label) <= w - 6) {
+					g2.drawString(label, x1 + (w - fm.stringWidth(label)) / 2, barY + barH / 2 + 4);
+				} else if (fm.stringWidth(pid) <= w - 4) {
+					g2.drawString(pid, x1 + (w - fm.stringWidth(pid)) / 2, barY + barH / 2 + 4);
+				}
+
+				g2.setFont(new Font("Consolas", Font.PLAIN, 11));
+				g2.setColor(INK_SECONDARY);
+				g2.drawString(String.valueOf(start), x1 - 4, barY + barH + 16);
+				g2.setFont(new Font("SansSerif", Font.BOLD, 12));
+
+				start = end;
+			}
+
+			g2.setFont(new Font("Consolas", Font.PLAIN, 11));
+			g2.setColor(INK_SECONDARY);
+			g2.drawString(String.valueOf(totalUnits), padX + availW - 6, barY + barH + 16);
 
 			g2.dispose();
 		}
