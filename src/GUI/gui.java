@@ -1,0 +1,1389 @@
+package GUI;
+
+import DiskManagement.SCAN.Main_SCAN;
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.GeneralPath;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.net.URL;
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+
+public class gui extends JFrame {
+
+	// Swiss-Minimalist Editorial Palette
+	private static final Color BG_CANVAS = new Color(247, 248, 250);
+	private static final Color BG_SURFACE = new Color(255, 255, 255, 238);
+	private static final Color BG_PILL = new Color(238, 240, 244, 235);
+	private static final Color BORDER_HAIRLINE = new Color(226, 230, 236);
+	private static final Color INK_PRIMARY = new Color(13, 17, 23);
+	private static final Color INK_PRIMARY_HOVER = new Color(36, 41, 47);
+	private static final Color INK_SECONDARY = new Color(101, 109, 118);
+	private static final Color INK_TERTIARY = new Color(140, 149, 159);
+	private static final Color ACCENT_PERIWINKLE = new Color(199, 214, 243);
+	private static final Color ACCENT_PERIWINKLE_HOVER = new Color(180, 200, 238);
+	private static final Color ACCENT_COBALT = new Color(37, 99, 235);
+	private static final Color ACCENT_TEAL = new Color(13, 148, 136);
+
+	// Layout components
+	private final CardLayout cardLayout;
+	private final JPanel mainContentPanel;
+
+	// SCAN input components
+	private JTextField txtDiskSize;
+	private JTextField txtInitialHead;
+	private JComboBox<String> cmbDirection;
+	private JTextField txtRequests;
+
+	// SCAN KPI & output components
+	private JLabel lblKpiTotalMovement;
+	private JLabel lblKpiAvgSeek;
+	private JLabel lblKpiTotalStops;
+	private JTextArea txtScanOutput;
+	private HeadGraphPanel graphPanel;
+
+	public gui() {
+		System.setProperty("awt.useSystemAAFontSettings", "on");
+		System.setProperty("swing.aatext", "true");
+
+		setTitle("ICS26012 — CPU & Disk Scheduling Simulator");
+		setSize(1160, 800);
+		setMinimumSize(new Dimension(980, 680));
+		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+		setLocationRelativeTo(null);
+
+		// Overall background wrapper rendering cpu.jpg across EVERY screen
+		CircuitBackgroundPanel backgroundWrapper = new CircuitBackgroundPanel();
+		backgroundWrapper.setLayout(new BorderLayout());
+
+		cardLayout = new CardLayout();
+		mainContentPanel = new JPanel(cardLayout);
+		mainContentPanel.setOpaque(false);
+
+		mainContentPanel.add(createMainMenuPanel(), "MENU");
+		mainContentPanel.add(createScanPanel(), "SCAN");
+		mainContentPanel.add(createAboutPanel(), "ABOUT");
+		mainContentPanel.add(createPlaceholderPanel(), "PLACEHOLDER");
+
+		backgroundWrapper.add(mainContentPanel, BorderLayout.CENTER);
+		setContentPane(backgroundWrapper);
+		cardLayout.show(mainContentPanel, "MENU");
+	}
+
+	// =========================================================
+	// OVERALL BACKGROUND PANEL (Loads cpu.jpg + Procedural Fallback)
+	// =========================================================
+	private static class CircuitBackgroundPanel extends JPanel {
+		private final BufferedImage bgImage;
+
+		public CircuitBackgroundPanel() {
+			bgImage = loadBackgroundImage();
+		}
+
+		private BufferedImage loadBackgroundImage() {
+			try {
+				URL res = gui.class.getResource("/GUI/cpu.jpg");
+				if (res != null) return ImageIO.read(res);
+
+				res = gui.class.getResource("cpu.jpg");
+				if (res != null) return ImageIO.read(res);
+
+				String[] paths = {
+					"src/GUI/cpu.jpg",
+					"GUI/cpu.jpg",
+					"cpu.jpg",
+					"assets/cpu.jpg",
+					"images/cpu.jpg"
+				};
+				for (String p : paths) {
+					File f = new File(p);
+					if (f.exists()) return ImageIO.read(f);
+				}
+			} catch (Exception ignored) {
+			}
+			return null;
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			super.paintComponent(g);
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+			int w = getWidth();
+			int h = getHeight();
+
+			if (bgImage != null) {
+				double imgAspect = (double) bgImage.getWidth() / bgImage.getHeight();
+				double panelAspect = (double) w / Math.max(1, h);
+
+				int drawW, drawH, drawX, drawY;
+				if (panelAspect > imgAspect) {
+					drawW = w;
+					drawH = (int) (w / imgAspect);
+					drawX = 0;
+					drawY = (h - drawH) / 2;
+				} else {
+					drawH = h;
+					drawW = (int) (h * imgAspect);
+					drawX = (w - drawW) / 2;
+					drawY = 0;
+				}
+				g2.drawImage(bgImage, drawX, drawY, drawW, drawH, null);
+			} else {
+				GradientPaint bgGrad = new GradientPaint(
+						w * 0.45f, h * 0.25f, Color.WHITE,
+						w, h, new Color(238, 240, 243));
+				g2.setPaint(bgGrad);
+				g2.fillRect(0, 0, w, h);
+
+				g2.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				int lines = 14;
+				for (int i = 0; i < lines; i++) {
+					float alpha = Math.max(0.12f, 0.42f - (i * 0.02f));
+					g2.setColor(new Color(148, 156, 168, (int) (alpha * 255)));
+
+					double startX = w * (0.12 + i * 0.065);
+					double startY = h;
+					double bend1X = startX + w * 0.16;
+					double bend1Y = startY - h * 0.11;
+					double bend2X = bend1X + w * 0.07;
+					double bend2Y = bend1Y - h * 0.015;
+					double endX = bend2X + w * 0.22;
+					double endY = bend2Y - h * 0.15;
+
+					GeneralPath trace = new GeneralPath();
+					trace.moveTo(startX, startY);
+					trace.lineTo(bend1X, bend1Y);
+					trace.lineTo(bend2X, bend2Y);
+					trace.lineTo(endX, endY);
+					g2.draw(trace);
+
+					if (i % 2 == 0) {
+						g2.fill(new Ellipse2D.Double(endX - 3, endY - 3, 6, 6));
+					} else {
+						g2.setColor(Color.WHITE);
+						g2.fill(new Ellipse2D.Double(endX - 3, endY - 3, 6, 6));
+						g2.setColor(new Color(148, 156, 168, (int) (alpha * 255)));
+						g2.draw(new Ellipse2D.Double(endX - 3, endY - 3, 6, 6));
+					}
+				}
+			}
+
+			g2.dispose();
+		}
+	}
+
+	// =========================================================
+	// DISK PLATTER DIAGRAM PANEL (Loads disk.png + Vector Fallback)
+	// =========================================================
+	private static class DiskDiagramPanel extends JPanel {
+		private final BufferedImage diagramImage;
+
+		public DiskDiagramPanel() {
+			setOpaque(false);
+			diagramImage = loadDiagramImage();
+		}
+
+		private BufferedImage loadDiagramImage() {
+			String[] resourceNames = {
+				"/GUI/disk.png", "/GUI/disk_diagram.png",
+				"disk.png", "disk_diagram.png"
+			};
+			try {
+				for (String r : resourceNames) {
+					URL res = gui.class.getResource(r);
+					if (res != null) return ImageIO.read(res);
+				}
+				String[] filePaths = {
+					"src/GUI/disk.png", "GUI/disk.png", "disk.png",
+					"src/GUI/disk_diagram.png", "disk_diagram.png"
+				};
+				for (String p : filePaths) {
+					File f = new File(p);
+					if (f.exists()) return ImageIO.read(f);
+				}
+			} catch (Exception ignored) {
+			}
+			return null;
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			super.paintComponent(g);
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+			int w = getWidth();
+			int h = getHeight();
+			if (w <= 10 || h <= 10) {
+				g2.dispose();
+				return;
+			}
+
+			// Clean white rounded frame for disk.png
+			g2.setColor(Color.WHITE);
+			g2.fill(new RoundRectangle2D.Float(0, 0, w - 1, h - 1, 12, 12));
+			g2.setColor(BORDER_HAIRLINE);
+			g2.draw(new RoundRectangle2D.Float(0, 0, w - 1, h - 1, 12, 12));
+
+			if (diagramImage != null) {
+				int pad = 6;
+				int availW = w - pad * 2;
+				int availH = h - pad * 2;
+				double scale = Math.min(
+						(double) availW / diagramImage.getWidth(),
+						(double) availH / diagramImage.getHeight());
+				int drawW = (int) (diagramImage.getWidth() * scale);
+				int drawH = (int) (diagramImage.getHeight() * scale);
+				int drawX = (w - drawW) / 2;
+				int drawY = (h - drawH) / 2;
+				g2.drawImage(diagramImage, drawX, drawY, drawW, drawH, null);
+			} else {
+				// Vector fallback matching disk.png if file is not yet in src/GUI/
+				int cx = w / 2 - 12;
+				int platterW = Math.min(130, w - 120);
+				int platterH = 26;
+				int[] ys = { (int) (h * 0.25), (int) (h * 0.50), (int) (h * 0.75) };
+
+				Stroke dashed = new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, 0, new float[]{3}, 0);
+				g2.setStroke(dashed);
+				g2.setColor(INK_TERTIARY);
+				g2.drawLine(cx - platterW / 2, ys[0], cx - platterW / 2, ys[2]);
+				g2.drawLine(cx + platterW / 2, ys[0], cx + platterW / 2, ys[2]);
+
+				g2.setStroke(new BasicStroke(1.2f));
+				for (int y : ys) {
+					g2.setColor(BG_CANVAS);
+					g2.fillOval(cx - platterW / 2, y - platterH / 2, platterW, platterH);
+					g2.setColor(INK_PRIMARY);
+					g2.drawOval(cx - platterW / 2, y - platterH / 2, platterW, platterH);
+					g2.drawOval(cx - platterW / 4, y - platterH / 4, platterW / 2, platterH / 2);
+				}
+
+				int armX = cx + platterW / 2 + 16;
+				g2.setColor(new Color(203, 213, 225));
+				g2.fillRect(armX, ys[0] - 10, 6, ys[2] - ys[0] + 18);
+				g2.setColor(INK_PRIMARY);
+				g2.drawRect(armX, ys[0] - 10, 6, ys[2] - ys[0] + 18);
+
+				for (int i = 0; i < 2; i++) {
+					g2.drawLine(cx + 16, ys[i] - 3, armX, ys[i] - 3);
+					g2.fillRect(cx + 12, ys[i] - 5, 8, 4);
+				}
+
+				g2.setFont(new Font("SansSerif", Font.PLAIN, 9));
+				g2.setColor(INK_SECONDARY);
+				g2.drawString("Platter / Track", 10, ys[0] + 3);
+				g2.drawString("Cylinder", 10, (ys[1] + ys[2]) / 2);
+				g2.drawString("R/W Head", armX - 18, ys[0] - 14);
+				g2.drawString("Spindle", armX - 10, ys[2] + 3);
+			}
+
+			g2.dispose();
+		}
+	}
+
+	// =========================================================
+	// 1. SWISS-MINIMALIST HERO MAIN MENU
+	// =========================================================
+	private JPanel createMainMenuPanel() {
+		JPanel root = new JPanel(new BorderLayout());
+		root.setOpaque(false);
+
+		// --- Top Announcement Ribbon ---
+		JPanel announcementBar = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 7)) {
+			@Override
+			protected void paintComponent(Graphics g) {
+				Graphics2D g2 = (Graphics2D) g.create();
+				g2.setColor(INK_PRIMARY);
+				g2.fillRect(0, 0, getWidth(), getHeight());
+				g2.setColor(new Color(255, 255, 255, 14));
+				for (int x = -getHeight(); x < getWidth(); x += 12) {
+					g2.drawLine(x, getHeight(), x + getHeight(), 0);
+				}
+				g2.dispose();
+			}
+		};
+		JLabel lblBannerBold = new JLabel("ICS26012 Assessment:");
+		lblBannerBold.setFont(new Font("SansSerif", Font.BOLD, 12));
+		lblBannerBold.setForeground(Color.WHITE);
+		JLabel lblBannerSub = new JLabel("CPU Scheduling (SJF, PRIO) & Disk Management (SCAN, SSTF) Simulator");
+		lblBannerSub.setFont(new Font("SansSerif", Font.PLAIN, 12));
+		lblBannerSub.setForeground(new Color(209, 213, 219));
+		announcementBar.add(lblBannerBold);
+		announcementBar.add(lblBannerSub);
+		root.add(announcementBar, BorderLayout.NORTH);
+
+		// --- Main Body Container ---
+		JPanel body = new JPanel(new BorderLayout(0, 18));
+		body.setOpaque(false);
+		body.setBorder(new EmptyBorder(16, 44, 24, 44));
+
+		// --- Floating Pill Navigation Bar ---
+		JPanel navBar = new JPanel(new BorderLayout());
+		navBar.setOpaque(false);
+
+		JPanel brandPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
+		brandPanel.setOpaque(false);
+		JLabel lblLogoIcon = new JLabel("❖");
+		lblLogoIcon.setFont(new Font("SansSerif", Font.BOLD, 22));
+		lblLogoIcon.setForeground(INK_PRIMARY);
+		JLabel lblBrandName = new JLabel("schedOS");
+		lblBrandName.setFont(new Font("SansSerif", Font.BOLD, 21));
+		lblBrandName.setForeground(INK_PRIMARY);
+		brandPanel.add(lblLogoIcon);
+		brandPanel.add(lblBrandName);
+
+		RoundedContainer pillNav = new RoundedContainer(22, BG_PILL, BORDER_HAIRLINE);
+		pillNav.setLayout(new FlowLayout(FlowLayout.CENTER, 6, 4));
+		pillNav.add(createNavLink("SJF", () -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+		pillNav.add(createNavLink("Priority", () -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+		pillNav.add(createNavLink("SCAN", () -> cardLayout.show(mainContentPanel, "SCAN")));
+		pillNav.add(createNavLink("SSTF", () -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+
+		JPanel centerNavWrapper = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 2));
+		centerNavWrapper.setOpaque(false);
+		centerNavWrapper.add(pillNav);
+
+		JPanel rightNavPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 2));
+		rightNavPanel.setOpaque(false);
+
+		PillButton btnNavAbout = new PillButton("About Group", BG_SURFACE, BG_PILL, INK_PRIMARY, 10, BORDER_HAIRLINE);
+		btnNavAbout.setPreferredSize(new Dimension(118, 36));
+		btnNavAbout.addActionListener(e -> cardLayout.show(mainContentPanel, "ABOUT"));
+
+		PillButton btnNavExit = new PillButton("Exit ✕", INK_PRIMARY, INK_PRIMARY_HOVER, Color.WHITE, 10);
+		btnNavExit.setPreferredSize(new Dimension(84, 36));
+		btnNavExit.addActionListener(e -> System.exit(0));
+
+		rightNavPanel.add(btnNavAbout);
+		rightNavPanel.add(btnNavExit);
+
+		navBar.add(brandPanel, BorderLayout.WEST);
+		navBar.add(centerNavWrapper, BorderLayout.CENTER);
+		navBar.add(rightNavPanel, BorderLayout.EAST);
+		body.add(navBar, BorderLayout.NORTH);
+
+		// --- Split Hero Section ---
+		JPanel heroSplit = new JPanel(new GridBagLayout());
+		heroSplit.setOpaque(false);
+		GridBagConstraints hGbc = new GridBagConstraints();
+		hGbc.fill = GridBagConstraints.BOTH;
+		hGbc.gridy = 0;
+
+		JPanel heroLeft = new JPanel();
+		heroLeft.setLayout(new BoxLayout(heroLeft, BoxLayout.Y_AXIS));
+		heroLeft.setOpaque(false);
+		heroLeft.setBorder(new EmptyBorder(24, 8, 12, 16));
+
+		JLabel lblEyebrow = new JLabel("OPERATING SYSTEMS SIMULATOR");
+		lblEyebrow.setFont(new Font("SansSerif", Font.BOLD, 11));
+		lblEyebrow.setForeground(INK_SECONDARY);
+		lblEyebrow.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+		JLabel lblHeroTitle = new JLabel("<html><div style='line-height:1.12;'>"
+				+ "Unified CPU & Disk<br>"
+				+ "scheduling engine with<br>"
+				+ "full execution telemetry."
+				+ "</div></html>");
+		lblHeroTitle.setFont(new Font("SansSerif", Font.PLAIN, 38));
+		lblHeroTitle.setForeground(INK_PRIMARY);
+		lblHeroTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+		JLabel lblHeroDesc = new JLabel("<html><div style='line-height:1.5; width:450px;'>"
+				+ "Interactive simulation suite for Non-Preemptive SJF, Preemptive Priority, "
+				+ "bidirectional SCAN, and Shortest Seek Time First (SSTF) — complete with "
+				+ "Gantt timelines, seek path graphs, and step-by-step metrics."
+				+ "</div></html>");
+		lblHeroDesc.setFont(new Font("SansSerif", Font.PLAIN, 14));
+		lblHeroDesc.setForeground(INK_SECONDARY);
+		lblHeroDesc.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+		heroLeft.add(lblEyebrow);
+		heroLeft.add(Box.createVerticalStrut(14));
+		heroLeft.add(lblHeroTitle);
+		heroLeft.add(Box.createVerticalStrut(18));
+		heroLeft.add(lblHeroDesc);
+		heroLeft.add(Box.createVerticalStrut(32));
+		heroLeft.add(Box.createVerticalStrut(6));
+
+
+		hGbc.gridx = 0;
+		hGbc.weightx = 0.54;
+		heroSplit.add(heroLeft, hGbc);
+
+		PlatterHeroArtwork artworkPanel = new PlatterHeroArtwork();
+		hGbc.gridx = 1;
+		hGbc.weightx = 0.46;
+		heroSplit.add(artworkPanel, hGbc);
+
+		body.add(heroSplit, BorderLayout.CENTER);
+
+		// --- Bottom Section: 4 Equal Bento Cards ---
+		JPanel bottomSection = new JPanel(new BorderLayout(0, 12));
+		bottomSection.setOpaque(false);
+
+		JLabel lblSectionHeading = new JLabel("Select a scheduling algorithm module", SwingConstants.CENTER);
+		lblSectionHeading.setFont(new Font("SansSerif", Font.PLAIN, 20));
+		lblSectionHeading.setForeground(INK_PRIMARY);
+		bottomSection.add(lblSectionHeading, BorderLayout.NORTH);
+
+		JPanel bentoGrid = new JPanel(new GridLayout(1, 4, 16, 0));
+		bentoGrid.setOpaque(false);
+		bentoGrid.setPreferredSize(new Dimension(0, 148));
+
+		bentoGrid.add(createBentoModuleCard(
+				"CPU • MODULE",
+				"Shortest Job First",
+				"Non-preemptive burst queue • Hazmene Taguinod",
+				ACCENT_COBALT,
+				() -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+
+		bentoGrid.add(createBentoModuleCard(
+				"CPU • MODULE",
+				"Priority Scheduling",
+				"Preemptive priority queue • Hazmene Taguinod",
+				ACCENT_COBALT,
+				() -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+
+		bentoGrid.add(createBentoModuleCard(
+				"DISK • MODULE",
+				"SCAN Algorithm",
+				"Bidirectional elevator sweep • Andrea Virador",
+				ACCENT_TEAL,
+				() -> cardLayout.show(mainContentPanel, "SCAN")));
+
+		bentoGrid.add(createBentoModuleCard(
+				"DISK • MODULE",
+				"SSTF Algorithm",
+				"Shortest seek time first • Jewel Chua",
+				ACCENT_TEAL,
+				() -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+
+		bottomSection.add(bentoGrid, BorderLayout.CENTER);
+		body.add(bottomSection, BorderLayout.SOUTH);
+
+		root.add(body, BorderLayout.CENTER);
+		return root;
+	}
+
+	private JButton createNavLink(String text, Runnable action) {
+		JButton btn = new JButton(text);
+		btn.setFont(new Font("SansSerif", Font.BOLD, 12));
+		btn.setForeground(INK_PRIMARY);
+		btn.setFocusPainted(false);
+		btn.setBorderPainted(false);
+		btn.setContentAreaFilled(false);
+		btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+		btn.setBorder(new EmptyBorder(6, 14, 6, 14));
+		btn.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mouseEntered(MouseEvent e) {
+				btn.setForeground(ACCENT_COBALT);
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e) {
+				btn.setForeground(INK_PRIMARY);
+			}
+		});
+		btn.addActionListener(e -> action.run());
+		return btn;
+	}
+
+	private JPanel createBentoModuleCard(String badge, String title, String subtitle, Color badgeColor, Runnable onClick) {
+		RoundedContainer card = new RoundedContainer(16, BG_SURFACE, BORDER_HAIRLINE);
+		card.setLayout(new BorderLayout(0, 6));
+		card.setBorder(new EmptyBorder(16, 18, 16, 18));
+		card.setCursor(new Cursor(Cursor.HAND_CURSOR));
+
+		JPanel topRow = new JPanel(new BorderLayout());
+		topRow.setOpaque(false);
+
+		JLabel lblBadge = new JLabel(badge);
+		lblBadge.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblBadge.setForeground(badgeColor);
+
+		JLabel lblArrow = new JLabel("↗");
+		lblArrow.setFont(new Font("SansSerif", Font.BOLD, 13));
+		lblArrow.setForeground(INK_SECONDARY);
+
+		topRow.add(lblBadge, BorderLayout.WEST);
+		topRow.add(lblArrow, BorderLayout.EAST);
+
+		JPanel textStack = new JPanel(new GridLayout(2, 1, 0, 4));
+		textStack.setOpaque(false);
+
+		JLabel lblTitle = new JLabel(title);
+		lblTitle.setFont(new Font("SansSerif", Font.BOLD, 15));
+		lblTitle.setForeground(INK_PRIMARY);
+
+		JLabel lblSub = new JLabel("<html>" + subtitle + "</html>");
+		lblSub.setFont(new Font("SansSerif", Font.PLAIN, 12));
+		lblSub.setForeground(INK_SECONDARY);
+
+		textStack.add(lblTitle);
+		textStack.add(lblSub);
+
+		card.add(topRow, BorderLayout.NORTH);
+		card.add(textStack, BorderLayout.CENTER);
+
+		card.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mouseEntered(MouseEvent e) {
+				card.setColors(new Color(241, 244, 249, 248), INK_PRIMARY);
+				card.repaint();
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e) {
+				card.setColors(BG_SURFACE, BORDER_HAIRLINE);
+				card.repaint();
+			}
+
+			@Override
+			public void mouseClicked(MouseEvent e) {
+				onClick.run();
+			}
+		});
+
+		return card;
+	}
+
+	// =========================================================
+	// 2. FULL-SCREEN IN-APP "ABOUT SIMULATOR & TEAM" INTERFACE
+	// =========================================================
+	private JPanel createAboutPanel() {
+		JPanel panel = new JPanel(new BorderLayout(20, 20));
+		panel.setOpaque(false);
+		panel.setBorder(new EmptyBorder(24, 44, 32, 44));
+
+		JPanel topBar = new JPanel(new BorderLayout());
+		topBar.setOpaque(false);
+
+		PillButton btnBack = new PillButton("← Back to Overview", BG_SURFACE, BG_PILL, INK_PRIMARY, 10, BORDER_HAIRLINE);
+		btnBack.setPreferredSize(new Dimension(174, 40));
+		btnBack.addActionListener(e -> cardLayout.show(mainContentPanel, "MENU"));
+
+		JPanel titleGroup = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 6));
+		titleGroup.setOpaque(false);
+		JLabel lblTitle = new JLabel("About the Simulator & Development Team");
+		lblTitle.setFont(new Font("SansSerif", Font.BOLD, 22));
+		lblTitle.setForeground(INK_PRIMARY);
+
+		JLabel lblTag = new JLabel("  ICS26012 • OPERATING SYSTEMS  ");
+		lblTag.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblTag.setForeground(INK_PRIMARY);
+		lblTag.setOpaque(true);
+		lblTag.setBackground(ACCENT_PERIWINKLE);
+		lblTag.setBorder(new EmptyBorder(4, 8, 4, 8));
+
+		titleGroup.add(lblTitle);
+		titleGroup.add(lblTag);
+
+		topBar.add(btnBack, BorderLayout.WEST);
+		topBar.add(titleGroup, BorderLayout.CENTER);
+		JPanel rightSpacer = new JPanel();
+		rightSpacer.setOpaque(false);
+		rightSpacer.setPreferredSize(new Dimension(174, 40));
+		topBar.add(rightSpacer, BorderLayout.EAST);
+
+		panel.add(topBar, BorderLayout.NORTH);
+
+		JPanel contentStack = new JPanel(new BorderLayout(0, 22));
+		contentStack.setOpaque(false);
+
+		RoundedContainer overviewCard = new RoundedContainer(20, BG_SURFACE, BORDER_HAIRLINE);
+		overviewCard.setLayout(new BorderLayout(0, 12));
+		overviewCard.setBorder(new EmptyBorder(28, 34, 28, 34));
+
+		JPanel overviewHeader = new JPanel(new BorderLayout());
+		overviewHeader.setOpaque(false);
+
+		JLabel lblOverviewEyebrow = new JLabel("PROJECT OVERVIEW & ARCHITECTURAL VISION");
+		lblOverviewEyebrow.setFont(new Font("SansSerif", Font.BOLD, 11));
+		lblOverviewEyebrow.setForeground(ACCENT_COBALT);
+
+		JLabel lblCourseBadge = new JLabel("CPU & Disk Scheduling Suite");
+		lblCourseBadge.setFont(new Font("SansSerif", Font.BOLD, 12));
+		lblCourseBadge.setForeground(INK_TERTIARY);
+
+		overviewHeader.add(lblOverviewEyebrow, BorderLayout.WEST);
+		overviewHeader.add(lblCourseBadge, BorderLayout.EAST);
+
+		JTextArea txtOverviewParagraph = new JTextArea(
+				"The CPU and Disk Scheduling Simulator (schedOS) is an interactive educational platform developed for "
+				+ "ICS26012 (Operating Systems) to demonstrate how core resource allocation algorithms manage process execution "
+				+ "and storage I/O requests. By separating pure algorithmic computation from a unified graphical interface, "
+				+ "the simulator allows users to test custom workloads, inspect step-by-step seek sequences and scheduling "
+				+ "timelines, and evaluate performance metrics such as total head movement, average seek distance, waiting time, "
+				+ "and turnaround efficiency across both CPU and disk subsystems.\n\n");
+		txtOverviewParagraph.setEditable(false);
+		txtOverviewParagraph.setLineWrap(true);
+		txtOverviewParagraph.setWrapStyleWord(true);
+		txtOverviewParagraph.setOpaque(false);
+		txtOverviewParagraph.setFont(new Font("SansSerif", Font.PLAIN, 15));
+		txtOverviewParagraph.setForeground(INK_SECONDARY);
+		txtOverviewParagraph.setBorder(new EmptyBorder(4, 0, 0, 0));
+
+		overviewCard.add(overviewHeader, BorderLayout.NORTH);
+		overviewCard.add(txtOverviewParagraph, BorderLayout.CENTER);
+
+		contentStack.add(overviewCard, BorderLayout.NORTH);
+
+		JPanel teamWrapper = new JPanel(new BorderLayout(0, 12));
+		teamWrapper.setOpaque(false);
+
+		JLabel lblTeamHeading = new JLabel("Members & Assigned Modules");
+		lblTeamHeading.setFont(new Font("SansSerif", Font.BOLD, 17));
+		lblTeamHeading.setForeground(INK_PRIMARY);
+		lblTeamHeading.setBorder(new EmptyBorder(0, 4, 0, 0));
+		teamWrapper.add(lblTeamHeading, BorderLayout.NORTH);
+
+		JPanel membersGrid = new JPanel(new GridLayout(2, 2, 18, 18));
+		membersGrid.setOpaque(false);
+
+		membersGrid.add(createMemberDetailCard(
+				"01 • CPU SCHEDULING",
+				"Hazmene Andrea Taguinod",
+				"Shortest Job First (SJF — Non-Preemptive)",
+				"Implements non-preemptive burst-time ordering, process arrival handling, and waiting/turnaround time computation.",
+				ACCENT_COBALT));
+
+		membersGrid.add(createMemberDetailCard(
+				"02 • CPU SCHEDULING",
+				"Hazmene Andrea Taguinod",
+				"Priority Scheduling (Preemptive)",
+				"Implements preemptive priority-based context switching, dynamic ready-queue evaluation, and execution timeline metrics.",
+				ACCENT_COBALT));
+
+		membersGrid.add(createMemberDetailCard(
+				"03 • DISK MANAGEMENT",
+				"Andrea Venice R. Virador",
+				"SCAN (Elevator Disk Scheduling)",
+				"Implements bidirectional cylinder traversal (0 to N-1), boundary sweep logic, duplicate request handling, and seek telemetry.",
+				ACCENT_TEAL));
+
+		membersGrid.add(createMemberDetailCard(
+				"04 • DISK MANAGEMENT",
+				"Jewel Jose T. Chua",
+				"Shortest Seek Time First (SSTF)",
+				"Implements minimum-distance cylinder selection from the current read/write head position and total seek distance tracking.",
+				ACCENT_TEAL));
+
+		teamWrapper.add(membersGrid, BorderLayout.CENTER);
+		contentStack.add(teamWrapper, BorderLayout.CENTER);
+
+		panel.add(contentStack, BorderLayout.CENTER);
+		return panel;
+	}
+
+	private JPanel createMemberDetailCard(String roleBadge, String memberName, String moduleTitle, String description, Color accent) {
+		RoundedContainer card = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		card.setLayout(new BorderLayout(0, 8));
+		card.setBorder(new EmptyBorder(20, 24, 20, 24));
+
+		JPanel header = new JPanel(new GridLayout(2, 1, 0, 4));
+		header.setOpaque(false);
+
+		JLabel lblRole = new JLabel(roleBadge);
+		lblRole.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblRole.setForeground(accent);
+
+		JLabel lblName = new JLabel(memberName);
+		lblName.setFont(new Font("SansSerif", Font.BOLD, 18));
+		lblName.setForeground(INK_PRIMARY);
+
+		header.add(lblRole);
+		header.add(lblName);
+
+		JPanel details = new JPanel(new BorderLayout(0, 6));
+		details.setOpaque(false);
+
+		JLabel lblModule = new JLabel(moduleTitle);
+		lblModule.setFont(new Font("SansSerif", Font.BOLD, 13));
+		lblModule.setForeground(INK_PRIMARY);
+
+		JLabel lblDesc = new JLabel("<html><div style='line-height:1.4;'>" + description + "</div></html>");
+		lblDesc.setFont(new Font("SansSerif", Font.PLAIN, 12));
+		lblDesc.setForeground(INK_SECONDARY);
+
+		details.add(lblModule, BorderLayout.NORTH);
+		details.add(lblDesc, BorderLayout.CENTER);
+
+		card.add(header, BorderLayout.NORTH);
+		card.add(details, BorderLayout.CENTER);
+
+		return card;
+	}
+
+	// =========================================================
+	// 3. SCAN DISK SCHEDULING WORKSPACE (WITH disk.png BELOW RESET)
+	// =========================================================
+	private JPanel createScanPanel() {
+		JPanel panel = new JPanel(new BorderLayout(18, 18));
+		panel.setOpaque(false);
+		panel.setBorder(new EmptyBorder(20, 28, 22, 28));
+
+		JPanel topBar = new JPanel(new BorderLayout());
+		topBar.setOpaque(false);
+
+		PillButton btnBack = new PillButton("← Back to Overview", BG_SURFACE, BG_PILL, INK_PRIMARY, 10, BORDER_HAIRLINE);
+		btnBack.setPreferredSize(new Dimension(174, 38));
+		btnBack.addActionListener(e -> cardLayout.show(mainContentPanel, "MENU"));
+
+		JPanel centerTitle = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 4));
+		centerTitle.setOpaque(false);
+		JLabel lblHeader = new JLabel("SCAN Disk Scheduling");
+		lblHeader.setFont(new Font("SansSerif", Font.BOLD, 21));
+		lblHeader.setForeground(INK_PRIMARY);
+
+		JLabel lblChip = new JLabel("  ELEVATOR ALGORITHM • 0 TO N-1  ");
+		lblChip.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblChip.setForeground(INK_PRIMARY);
+		lblChip.setOpaque(true);
+		lblChip.setBackground(ACCENT_PERIWINKLE);
+		lblChip.setBorder(new EmptyBorder(4, 8, 4, 8));
+
+		centerTitle.add(lblHeader);
+		centerTitle.add(lblChip);
+
+		PillButton btnTopSample = new PillButton("Load Sample (20)", ACCENT_PERIWINKLE, ACCENT_PERIWINKLE_HOVER, INK_PRIMARY, 10);
+		btnTopSample.setPreferredSize(new Dimension(145, 38));
+		btnTopSample.addActionListener(e -> loadScanSampleData());
+
+		topBar.add(btnBack, BorderLayout.WEST);
+		topBar.add(centerTitle, BorderLayout.CENTER);
+		topBar.add(btnTopSample, BorderLayout.EAST);
+		panel.add(topBar, BorderLayout.NORTH);
+
+		// Left Input Card (Form on top + disk.png diagram right below Reset/Clear)
+		RoundedContainer inputCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		inputCard.setLayout(new BorderLayout(0, 12));
+		inputCard.setPreferredSize(new Dimension(340, 0));
+		inputCard.setBorder(new EmptyBorder(20, 22, 16, 22));
+
+		JPanel formPanel = new JPanel(new GridBagLayout());
+		formPanel.setOpaque(false);
+		GridBagConstraints gbc = new GridBagConstraints();
+		gbc.fill = GridBagConstraints.HORIZONTAL;
+		gbc.weightx = 1.0;
+		gbc.gridx = 0;
+
+		JLabel lblFormTitle = new JLabel("Simulation Parameters");
+		lblFormTitle.setFont(new Font("SansSerif", Font.BOLD, 17));
+		lblFormTitle.setForeground(INK_PRIMARY);
+		gbc.gridy = 0;
+		gbc.insets = new Insets(0, 0, 12, 0);
+		formPanel.add(lblFormTitle, gbc);
+
+		gbc.gridy = 1;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Disk Size (default 200)"), gbc);
+		gbc.gridy = 2;
+		gbc.insets = new Insets(0, 0, 10, 0);
+		txtDiskSize = createStyledTextField("200");
+		formPanel.add(txtDiskSize, gbc);
+
+		gbc.gridy = 3;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Initial Head Position (0 to N-1)"), gbc);
+		gbc.gridy = 4;
+		gbc.insets = new Insets(0, 0, 10, 0);
+		txtInitialHead = createStyledTextField("");
+		formPanel.add(txtInitialHead, gbc);
+
+		gbc.gridy = 5;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Initial Sweep Direction"), gbc);
+		gbc.gridy = 6;
+		gbc.insets = new Insets(0, 0, 10, 0);
+		cmbDirection = new JComboBox<>(new String[]{"Right", "Left"});
+		cmbDirection.setFont(new Font("SansSerif", Font.PLAIN, 13));
+		cmbDirection.setBackground(BG_CANVAS);
+		cmbDirection.setPreferredSize(new Dimension(0, 38));
+		formPanel.add(cmbDirection, gbc);
+
+		gbc.gridy = 7;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Request Queue (comma or space separated)"), gbc);
+		gbc.gridy = 8;
+		gbc.insets = new Insets(0, 0, 14, 0);
+		txtRequests = createStyledTextField("");
+		txtRequests.setToolTipText("Supports 20+ cylinder requests separated by commas or spaces");
+		formPanel.add(txtRequests, gbc);
+
+		PillButton btnCompute = new PillButton("Compute SCAN", INK_PRIMARY, INK_PRIMARY_HOVER, Color.WHITE, 10);
+		btnCompute.setPreferredSize(new Dimension(0, 42));
+		btnCompute.addActionListener(e -> runScanSimulation());
+
+		PillButton btnClear = new PillButton("Reset / Clear", BG_SURFACE, BG_PILL, INK_SECONDARY, 10, BORDER_HAIRLINE);
+		btnClear.setPreferredSize(new Dimension(0, 36));
+		btnClear.addActionListener(e -> clearScanFields());
+
+		gbc.gridy = 9;
+		gbc.insets = new Insets(2, 0, 8, 0);
+		formPanel.add(btnCompute, gbc);
+
+		gbc.gridy = 10;
+		gbc.insets = new Insets(0, 0, 0, 0);
+		formPanel.add(btnClear, gbc);
+
+		inputCard.add(formPanel, BorderLayout.NORTH);
+
+		// disk.png Diagram Section directly below Reset / Clear
+		JPanel diagramWrapper = new JPanel(new BorderLayout(0, 6));
+		diagramWrapper.setOpaque(false);
+		diagramWrapper.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER_HAIRLINE),
+				new EmptyBorder(10, 0, 0, 0)));
+
+		JLabel lblDiagramCaption = new JLabel("DISK PLATTER & CYLINDER GEOMETRY");
+		lblDiagramCaption.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblDiagramCaption.setForeground(INK_TERTIARY);
+		diagramWrapper.add(lblDiagramCaption, BorderLayout.NORTH);
+
+		DiskDiagramPanel diagramPanel = new DiskDiagramPanel();
+		diagramWrapper.add(diagramPanel, BorderLayout.CENTER);
+
+		inputCard.add(diagramWrapper, BorderLayout.CENTER);
+		panel.add(inputCard, BorderLayout.WEST);
+
+		// Right Output Area
+		JPanel rightArea = new JPanel(new BorderLayout(0, 14));
+		rightArea.setOpaque(false);
+
+		JPanel kpiRow = new JPanel(new GridLayout(1, 3, 14, 0));
+		kpiRow.setOpaque(false);
+
+		lblKpiTotalMovement = new JLabel("—");
+		lblKpiAvgSeek = new JLabel("—");
+		lblKpiTotalStops = new JLabel("—");
+
+		kpiRow.add(createKpiCard("TOTAL HEAD MOVEMENT", lblKpiTotalMovement, INK_PRIMARY));
+		kpiRow.add(createKpiCard("AVERAGE SEEK DISTANCE", lblKpiAvgSeek, ACCENT_COBALT));
+		kpiRow.add(createKpiCard("TOTAL PATH STOPS", lblKpiTotalStops, ACCENT_TEAL));
+
+		rightArea.add(kpiRow, BorderLayout.NORTH);
+
+		JPanel visualsGrid = new JPanel(new GridLayout(2, 1, 0, 14));
+		visualsGrid.setOpaque(false);
+
+		RoundedContainer graphCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		graphCard.setLayout(new BorderLayout(0, 4));
+		graphCard.setBorder(new EmptyBorder(14, 18, 14, 18));
+
+		JLabel lblGraphTitle = new JLabel("HEAD MOVEMENT PATH VISUALIZATION");
+		lblGraphTitle.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblGraphTitle.setForeground(INK_TERTIARY);
+		graphCard.add(lblGraphTitle, BorderLayout.NORTH);
+
+		graphPanel = new HeadGraphPanel();
+		graphCard.add(graphPanel, BorderLayout.CENTER);
+
+		RoundedContainer logCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		logCard.setLayout(new BorderLayout(0, 8));
+		logCard.setBorder(new EmptyBorder(14, 18, 14, 18));
+
+		JLabel lblLogTitle = new JLabel("SEEK SEQUENCE & STEP COMPUTATIONS");
+		lblLogTitle.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblLogTitle.setForeground(INK_TERTIARY);
+		logCard.add(lblLogTitle, BorderLayout.NORTH);
+
+		txtScanOutput = new JTextArea();
+		txtScanOutput.setEditable(false);
+		txtScanOutput.setFont(new Font("Consolas", Font.PLAIN, 13));
+		txtScanOutput.setForeground(INK_PRIMARY);
+		txtScanOutput.setBackground(BG_CANVAS);
+		txtScanOutput.setBorder(new EmptyBorder(10, 12, 10, 12));
+
+		JScrollPane scrollOutput = new JScrollPane(txtScanOutput);
+		scrollOutput.setBorder(BorderFactory.createLineBorder(BORDER_HAIRLINE));
+		logCard.add(scrollOutput, BorderLayout.CENTER);
+
+		visualsGrid.add(graphCard);
+		visualsGrid.add(logCard);
+		rightArea.add(visualsGrid, BorderLayout.CENTER);
+
+		panel.add(rightArea, BorderLayout.CENTER);
+
+		return panel;
+	}
+
+	private JPanel createKpiCard(String label, JLabel valueLabel, Color accentColor) {
+		RoundedContainer card = new RoundedContainer(16, BG_SURFACE, BORDER_HAIRLINE);
+		card.setLayout(new GridLayout(2, 1, 0, 4));
+		card.setBorder(new EmptyBorder(14, 18, 14, 18));
+
+		JLabel lblTitle = new JLabel(label);
+		lblTitle.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblTitle.setForeground(INK_TERTIARY);
+
+		valueLabel.setFont(new Font("SansSerif", Font.BOLD, 22));
+		valueLabel.setForeground(accentColor);
+
+		card.add(lblTitle);
+		card.add(valueLabel);
+		return card;
+	}
+
+	private JLabel createFieldLabel(String text) {
+		JLabel lbl = new JLabel(text);
+		lbl.setFont(new Font("SansSerif", Font.BOLD, 12));
+		lbl.setForeground(INK_PRIMARY);
+		return lbl;
+	}
+
+	private JTextField createStyledTextField(String defaultText) {
+		JTextField field = new JTextField(defaultText);
+		field.setFont(new Font("SansSerif", Font.PLAIN, 13));
+		field.setForeground(INK_PRIMARY);
+		field.setBackground(BG_CANVAS);
+		field.setPreferredSize(new Dimension(0, 38));
+		field.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createLineBorder(BORDER_HAIRLINE, 1, true),
+				new EmptyBorder(6, 12, 6, 12)));
+		return field;
+	}
+
+	// =========================================================
+	// 4. SCAN VALIDATION, EXECUTION & SAMPLE DATA
+	// =========================================================
+	private void runScanSimulation() {
+		try {
+			String diskText = txtDiskSize.getText().trim();
+			int diskSize = 200;
+			if (!diskText.isEmpty()) {
+				diskSize = Integer.parseInt(diskText);
+				if (diskSize <= 1) {
+					showError("Disk Size must be greater than 1.");
+					return;
+				}
+			} else {
+				txtDiskSize.setText("200");
+			}
+
+			String headText = txtInitialHead.getText().trim();
+			if (headText.isEmpty()) {
+				showError("Initial Head Position cannot be empty.");
+				return;
+			}
+			int initialHead = Integer.parseInt(headText);
+			if (initialHead < 0 || initialHead >= diskSize) {
+				showError("Initial Head Position must be between 0 and " + (diskSize - 1) + ".");
+				return;
+			}
+
+			String reqText = txtRequests.getText().trim();
+			if (reqText.isEmpty()) {
+				showError("Request Queue cannot be empty.");
+				return;
+			}
+
+			String[] parts = reqText.split("[,\\s]+");
+			if (parts.length > 100) {
+				showError("Maximum of 100 requests allowed.");
+				return;
+			}
+
+			int[] requests = new int[100];
+			int requestCount = 0;
+
+			for (String part : parts) {
+				int val = Integer.parseInt(part);
+				if (val < 0 || val >= diskSize) {
+					showError("Request '" + val + "' is out of range (0 to " + (diskSize - 1) + ").");
+					return;
+				}
+				requests[requestCount] = val;
+				requestCount++;
+			}
+
+			String direction = (String) cmbDirection.getSelectedItem();
+
+			Main_SCAN scan = new Main_SCAN(diskSize, initialHead, direction, requests, requestCount);
+			scan.computeSCAN();
+
+			int[] seq = scan.getSeekSequence();
+			int[] steps = scan.getStepMovements();
+			int seqCount = scan.getSequenceCount();
+
+			lblKpiTotalMovement.setText(scan.getTotalHeadMovement() + " cyl");
+			lblKpiAvgSeek.setText(String.format("%.2f cyl", scan.getAverageSeekDistance()));
+			lblKpiTotalStops.setText(seqCount + " stops");
+
+			StringBuilder sb = new StringBuilder();
+			sb.append("Initial Head Position: ").append(initialHead)
+			  .append("   |   Initial Direction: ").append(direction).append("\n");
+			sb.append("Order of Service (Seek Sequence):\n").append(initialHead);
+			for (int i = 0; i < seqCount; i++) {
+				sb.append(" -> ").append(seq[i]);
+			}
+			sb.append("\n\nHead Movement per Step:\n");
+			int prev = initialHead;
+			for (int i = 0; i < seqCount; i++) {
+				sb.append(String.format("Step %-2d: |%3d - %3d| = %d\n", (i + 1), seq[i], prev, steps[i]));
+				prev = seq[i];
+			}
+			sb.append("\nTotal Head Movement = ").append(scan.getTotalHeadMovement()).append("\n");
+			sb.append(String.format("Average Seek Distance = %d / %d = %.2f\n",
+					scan.getTotalHeadMovement(), requestCount, scan.getAverageSeekDistance()));
+
+			txtScanOutput.setText(sb.toString());
+			txtScanOutput.setCaretPosition(0);
+
+			graphPanel.setGraphData(diskSize, initialHead, seq, seqCount);
+
+		} catch (NumberFormatException ex) {
+			showError("Invalid input detected. Please enter whole numbers only.");
+		}
+	}
+
+	private void loadScanSampleData() {
+		txtDiskSize.setText("200");
+		txtInitialHead.setText("53");
+		cmbDirection.setSelectedItem("Right");
+		txtRequests.setText("98, 183, 37, 122, 14, 124, 65, 67, 45, 190, 12, 88, 150, 33, 76, 110, 16, 16, 140, 175");
+	}
+
+	private void clearScanFields() {
+		txtDiskSize.setText("200");
+		txtInitialHead.setText("");
+		cmbDirection.setSelectedIndex(0);
+		txtRequests.setText("");
+		txtScanOutput.setText("");
+		lblKpiTotalMovement.setText("—");
+		lblKpiAvgSeek.setText("—");
+		lblKpiTotalStops.setText("—");
+		graphPanel.clearGraph();
+	}
+
+	private void showError(String message) {
+		JOptionPane.showMessageDialog(this, message, "Input Validation Error", JOptionPane.ERROR_MESSAGE);
+	}
+
+	private JPanel createPlaceholderPanel() {
+		JPanel p = new JPanel(new BorderLayout(16, 16));
+		p.setOpaque(false);
+		p.setBorder(new EmptyBorder(20, 28, 22, 28));
+
+		PillButton btnBack = new PillButton("← Back to Overview", BG_SURFACE, BG_PILL, INK_PRIMARY, 10, BORDER_HAIRLINE);
+		btnBack.setPreferredSize(new Dimension(174, 38));
+		btnBack.addActionListener(e -> cardLayout.show(mainContentPanel, "MENU"));
+
+		JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+		top.setOpaque(false);
+		top.add(btnBack);
+
+		RoundedContainer card = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		card.setLayout(new GridBagLayout());
+		JLabel lbl = new JLabel("Teammate's Module Screen — Connect Main_SJF, Main_PRIO, or Main_SSTF here.");
+		lbl.setFont(new Font("SansSerif", Font.BOLD, 16));
+		lbl.setForeground(INK_SECONDARY);
+		card.add(lbl);
+
+		p.add(top, BorderLayout.NORTH);
+		p.add(card, BorderLayout.CENTER);
+		return p;
+	}
+
+	// =========================================================
+	// 5. PROCEDURAL SCHEDULER RING ARTWORK + UNIFIED 4-MODULE BADGE
+	// =========================================================
+	private class PlatterHeroArtwork extends JPanel {
+		public PlatterHeroArtwork() {
+			setOpaque(false);
+			setPreferredSize(new Dimension(420, 340));
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			super.paintComponent(g);
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+			int cx = getWidth() / 2 - 15;
+			int cy = getHeight() / 2;
+			int torusRadius = Math.min(getWidth(), getHeight()) / 3;
+			int discCount = 26;
+
+			for (int i = 0; i < discCount; i++) {
+				double angle = (2 * Math.PI * i) / discCount - 0.5;
+				int dx = cx + (int) (Math.cos(angle) * torusRadius);
+				int dy = cy + (int) (Math.sin(angle) * (torusRadius * 0.85));
+
+				AffineTransform old = g2.getTransform();
+				g2.translate(dx, dy);
+				g2.rotate(angle + Math.PI / 3);
+
+				int w = 78;
+				int h = 36;
+
+				GradientPaint gp = new GradientPaint(
+						-w / 2f, -h / 2f, new Color(248, 250, 252),
+						w / 2f, h / 2f, new Color(148, 163, 184));
+				g2.setPaint(gp);
+				g2.fill(new Ellipse2D.Double(-w / 2.0, -h / 2.0, w, h));
+
+				g2.setColor(new Color(255, 255, 255, 210));
+				g2.setStroke(new BasicStroke(1.3f));
+				g2.draw(new Ellipse2D.Double(-w / 2.0, -h / 2.0, w, h));
+
+				g2.setColor(new Color(100, 116, 139, 90));
+				g2.draw(new Ellipse2D.Double(-w / 2.0 + 2, -h / 2.0 + 2, w - 4, h - 4));
+
+				g2.setTransform(old);
+			}
+
+			int cardW = 162;
+			int cardH = 162;
+			int cardX = getWidth() - cardW - 10;
+			int cardY = getHeight() - cardH - 12;
+
+			g2.setColor(new Color(15, 23, 42, 16));
+			g2.fill(new RoundRectangle2D.Float(cardX + 3, cardY + 5, cardW, cardH, 16, 16));
+
+			g2.setColor(Color.WHITE);
+			g2.fill(new RoundRectangle2D.Float(cardX, cardY, cardW, cardH, 16, 16));
+			g2.setColor(BORDER_HAIRLINE);
+			g2.draw(new RoundRectangle2D.Float(cardX, cardY, cardW, cardH, 16, 16));
+
+			g2.setColor(ACCENT_PERIWINKLE);
+			g2.fill(new RoundRectangle2D.Float(cardX + cardW - 36, cardY + 12, 24, 24, 6, 6));
+			g2.setColor(INK_PRIMARY);
+			g2.setFont(new Font("SansSerif", Font.BOLD, 12));
+			g2.drawString("❖", cardX + cardW - 30, cardY + 28);
+
+			g2.setColor(new Color(71, 107, 178));
+			g2.setFont(new Font("SansSerif", Font.PLAIN, 14));
+			g2.drawString("schedOS", cardX + 16, cardY + 34);
+
+			g2.setFont(new Font("SansSerif", Font.PLAIN, 46));
+			g2.drawString("4", cardX + 16, cardY + 86);
+
+			g2.setColor(INK_PRIMARY);
+			g2.setFont(new Font("SansSerif", Font.BOLD, 12));
+			g2.drawString("Core Algorithms", cardX + 16, cardY + 118);
+			g2.setColor(INK_SECONDARY);
+			g2.setFont(new Font("SansSerif", Font.PLAIN, 11));
+			g2.drawString("2 CPU • 2 Disk Modules", cardX + 16, cardY + 136);
+
+			g2.dispose();
+		}
+	}
+
+	// =========================================================
+	// 6. CUSTOM ROUNDED CONTAINERS & PILL BUTTONS
+	// =========================================================
+	private static class RoundedContainer extends JPanel {
+		private final int radius;
+		private Color fill;
+		private Color stroke;
+
+		public RoundedContainer(int radius, Color fill, Color stroke) {
+			this.radius = radius;
+			this.fill = fill;
+			this.stroke = stroke;
+			setOpaque(false);
+		}
+
+		public void setColors(Color fill, Color stroke) {
+			this.fill = fill;
+			this.stroke = stroke;
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setColor(fill);
+			g2.fill(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, radius, radius));
+			g2.setColor(stroke);
+			g2.draw(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, radius, radius));
+			g2.dispose();
+			super.paintComponent(g);
+		}
+	}
+
+	private static class PillButton extends JButton {
+		private final Color baseColor;
+		private final Color hoverColor;
+		private final Color borderColor;
+		private final int radius;
+		private Color currentColor;
+
+		public PillButton(String text, Color baseColor, Color hoverColor, Color fgColor, int radius) {
+			this(text, baseColor, hoverColor, fgColor, radius, null);
+		}
+
+		public PillButton(String text, Color baseColor, Color hoverColor, Color fgColor, int radius, Color borderColor) {
+			super(text);
+			this.baseColor = baseColor;
+			this.hoverColor = hoverColor;
+			this.borderColor = borderColor;
+			this.radius = radius;
+			this.currentColor = baseColor;
+
+			setForeground(fgColor);
+			setFont(new Font("SansSerif", Font.BOLD, 13));
+			setFocusPainted(false);
+			setBorderPainted(false);
+			setContentAreaFilled(false);
+			setCursor(new Cursor(Cursor.HAND_CURSOR));
+
+			addMouseListener(new MouseAdapter() {
+				@Override
+				public void mouseEntered(MouseEvent e) {
+					currentColor = hoverColor;
+					repaint();
+				}
+
+				@Override
+				public void mouseExited(MouseEvent e) {
+					currentColor = baseColor;
+					repaint();
+				}
+			});
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setColor(currentColor);
+			g2.fill(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, radius, radius));
+			if (borderColor != null) {
+				g2.setColor(borderColor);
+				g2.draw(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, radius, radius));
+			}
+			g2.dispose();
+			super.paintComponent(g);
+		}
+	}
+
+	// =========================================================
+	// 7. CLEAN SWISS-STYLED HEAD MOVEMENT GRAPH
+	// =========================================================
+	private class HeadGraphPanel extends JPanel {
+		private int diskSize = 200;
+		private int initialHead = -1;
+		private int[] sequence;
+		private int count = 0;
+
+		public HeadGraphPanel() {
+			setOpaque(false);
+		}
+
+		public void setGraphData(int diskSize, int initialHead, int[] sequence, int count) {
+			this.diskSize = diskSize;
+			this.initialHead = initialHead;
+			this.sequence = sequence;
+			this.count = count;
+			repaint();
+		}
+
+		public void clearGraph() {
+			this.initialHead = -1;
+			this.count = 0;
+			repaint();
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			super.paintComponent(g);
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+			if (initialHead == -1 || count == 0) {
+				g2.setColor(INK_TERTIARY);
+				g2.setFont(new Font("SansSerif", Font.PLAIN, 13));
+				String msg = "Enter parameters or click 'Load Sample (20)' and 'Compute SCAN' to draw the head path.";
+				FontMetrics fm = g2.getFontMetrics();
+				g2.drawString(msg, Math.max(20, (getWidth() - fm.stringWidth(msg)) / 2), getHeight() / 2);
+				g2.dispose();
+				return;
+			}
+
+			int leftMargin = 36;
+			int rightMargin = 42;
+			int topMargin = 32;
+			int bottomMargin = 18;
+
+			int width = getWidth() - leftMargin - rightMargin;
+			int height = getHeight() - topMargin - bottomMargin;
+			if (width <= 0 || height <= 0) {
+				g2.dispose();
+				return;
+			}
+
+			g2.setFont(new Font("SansSerif", Font.PLAIN, 10));
+			for (int gIdx = 0; gIdx <= 4; gIdx++) {
+				int gx = leftMargin + (width * gIdx) / 4;
+				int cylLabel = ((diskSize - 1) * gIdx) / 4;
+				g2.setColor(new Color(238, 240, 244));
+				g2.drawLine(gx, topMargin, gx, topMargin + height);
+				g2.setColor(INK_SECONDARY);
+				g2.drawString(String.valueOf(cylLabel), gx - 8, topMargin - 10);
+			}
+
+			g2.setColor(BORDER_HAIRLINE);
+			g2.drawLine(leftMargin, topMargin, leftMargin + width, topMargin);
+
+			int totalPoints = count + 1;
+			int[] allPoints = new int[totalPoints];
+			allPoints[0] = initialHead;
+			System.arraycopy(sequence, 0, allPoints, 1, count);
+
+			double yStep = (double) height / Math.max(1, totalPoints - 1);
+
+			int prevX = leftMargin + (int) (((double) allPoints[0] / (diskSize - 1)) * width);
+			int prevY = topMargin;
+
+			g2.setColor(INK_PRIMARY);
+			g2.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+			int tempPrevX = prevX;
+			int tempPrevY = prevY;
+			for (int i = 1; i < totalPoints; i++) {
+				int curX = leftMargin + (int) (((double) allPoints[i] / (diskSize - 1)) * width);
+				int curY = topMargin + (int) (i * yStep);
+				g2.drawLine(tempPrevX, tempPrevY, curX, curY);
+				tempPrevX = curX;
+				tempPrevY = curY;
+			}
+
+			g2.setColor(ACCENT_COBALT);
+			g2.fillOval(prevX - 5, prevY - 5, 10, 10);
+			g2.setColor(INK_PRIMARY);
+			g2.setFont(new Font("SansSerif", Font.BOLD, 11));
+			g2.drawString(String.valueOf(allPoints[0]), prevX + 8, prevY + 4);
+
+			for (int i = 1; i < totalPoints; i++) {
+				int curX = leftMargin + (int) (((double) allPoints[i] / (diskSize - 1)) * width);
+				int curY = topMargin + (int) (i * yStep);
+
+				g2.setColor(ACCENT_TEAL);
+				g2.fillOval(curX - 4, curY - 4, 8, 8);
+
+				g2.setColor(INK_SECONDARY);
+				g2.setFont(new Font("SansSerif", Font.PLAIN, 10));
+				g2.drawString(String.valueOf(allPoints[i]), curX + 7, curY + 4);
+			}
+
+			g2.dispose();
+		}
+	}
+
+	public static void main(String[] args) {
+		SwingUtilities.invokeLater(() -> new gui().setVisible(true));
+	}
+}
