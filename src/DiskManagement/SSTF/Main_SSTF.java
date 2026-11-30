@@ -1,6 +1,6 @@
 package DiskManagement.SSTF;
 
-// -- Assigned member: Jewel Jose T. Chua -- //
+/* -- Assigned member: Jewel Jose T. Chua -- */
 
 import java.util.*;
 
