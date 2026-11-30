@@ -1,5 +1,6 @@
 package GUI;
 
+import CPUScheduling.SJF.Main_SJF;
 import DiskManagement.SCAN.Main_SCAN;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
@@ -11,6 +12,8 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -34,6 +37,16 @@ public class gui extends JFrame {
 	// Layout components
 	private final CardLayout cardLayout;
 	private final JPanel mainContentPanel;
+
+	// SJF input, KPI & output components
+	private JTextField txtSjfPids;
+	private JTextField txtSjfArrivals;
+	private JTextField txtSjfBursts;
+	private JLabel lblKpiAvgWait;
+	private JLabel lblKpiAvgTat;
+	private JLabel lblKpiTotalTime;
+	private JTextArea txtSjfOutput;
+	private SjfGanttPanel sjfGanttPanel;
 
 	// SCAN input components
 	private JTextField txtDiskSize;
@@ -67,6 +80,7 @@ public class gui extends JFrame {
 		mainContentPanel.setOpaque(false);
 
 		mainContentPanel.add(createMainMenuPanel(), "MENU");
+		mainContentPanel.add(createSjfPanel(), "SJF");
 		mainContentPanel.add(createScanPanel(), "SCAN");
 		mainContentPanel.add(createAboutPanel(), "ABOUT");
 		mainContentPanel.add(createPlaceholderPanel(), "PLACEHOLDER");
@@ -345,7 +359,7 @@ public class gui extends JFrame {
 
 		RoundedContainer pillNav = new RoundedContainer(22, BG_PILL, BORDER_HAIRLINE);
 		pillNav.setLayout(new FlowLayout(FlowLayout.CENTER, 6, 4));
-		pillNav.add(createNavLink("SJF", () -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+		pillNav.add(createNavLink("SJF", () -> cardLayout.show(mainContentPanel, "SJF")));
 		pillNav.add(createNavLink("Priority", () -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
 		pillNav.add(createNavLink("SCAN", () -> cardLayout.show(mainContentPanel, "SCAN")));
 		pillNav.add(createNavLink("SSTF", () -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
@@ -442,11 +456,11 @@ public class gui extends JFrame {
 		bentoGrid.setPreferredSize(new Dimension(0, 148));
 
 		bentoGrid.add(createBentoModuleCard(
-				"CPU • MODULE",
-				"Shortest Job First",
-				"Non-preemptive burst queue • Hazmene Taguinod",
-				ACCENT_COBALT,
-				() -> cardLayout.show(mainContentPanel, "PLACEHOLDER")));
+        		"CPU • MODULE",
+        		"Shortest Job First",
+        		"Non-preemptive burst queue • Hazmene Taguinod",
+        		ACCENT_COBALT,
+        		() -> cardLayout.show(mainContentPanel, "SJF")));
 
 		bentoGrid.add(createBentoModuleCard(
 				"CPU • MODULE",
@@ -729,6 +743,338 @@ public class gui extends JFrame {
 	// =========================================================
 	// 3. SCAN DISK SCHEDULING WORKSPACE (WITH disk.png BELOW RESET)
 	// =========================================================
+		private JPanel createSjfPanel() {
+		JPanel panel = new JPanel(new BorderLayout(18, 18));
+		panel.setOpaque(false);
+		panel.setBorder(new EmptyBorder(20, 28, 22, 28));
+
+		JPanel topBar = new JPanel(new BorderLayout());
+		topBar.setOpaque(false);
+
+		PillButton btnBack = new PillButton("← Back to Overview", BG_SURFACE, BG_PILL, INK_PRIMARY, 10, BORDER_HAIRLINE);
+		btnBack.setPreferredSize(new Dimension(174, 38));
+		btnBack.addActionListener(e -> cardLayout.show(mainContentPanel, "MENU"));
+
+		JPanel centerTitle = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 4));
+		centerTitle.setOpaque(false);
+		JLabel lblHeader = new JLabel("Shortest Job First (SJF)");
+		lblHeader.setFont(new Font("SansSerif", Font.BOLD, 21));
+		lblHeader.setForeground(INK_PRIMARY);
+
+		JLabel lblChip = new JLabel("  CPU SCHEDULING • NON-PREEMPTIVE  ");
+		lblChip.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblChip.setForeground(INK_PRIMARY);
+		lblChip.setOpaque(true);
+		lblChip.setBackground(ACCENT_PERIWINKLE);
+		lblChip.setBorder(new EmptyBorder(4, 8, 4, 8));
+
+		centerTitle.add(lblHeader);
+		centerTitle.add(lblChip);
+
+		PillButton btnTopSample = new PillButton("Load Sample", ACCENT_PERIWINKLE, ACCENT_PERIWINKLE_HOVER, INK_PRIMARY, 10);
+		btnTopSample.setPreferredSize(new Dimension(135, 38));
+		btnTopSample.addActionListener(e -> loadSjfSampleData());
+
+		topBar.add(btnBack, BorderLayout.WEST);
+		topBar.add(centerTitle, BorderLayout.CENTER);
+		topBar.add(btnTopSample, BorderLayout.EAST);
+		panel.add(topBar, BorderLayout.NORTH);
+
+		// Left Input Card
+		RoundedContainer inputCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		inputCard.setLayout(new BorderLayout(0, 12));
+		inputCard.setPreferredSize(new Dimension(340, 0));
+		inputCard.setBorder(new EmptyBorder(20, 22, 16, 22));
+
+		JPanel formPanel = new JPanel(new GridBagLayout());
+		formPanel.setOpaque(false);
+		GridBagConstraints gbc = new GridBagConstraints();
+		gbc.fill = GridBagConstraints.HORIZONTAL;
+		gbc.weightx = 1.0;
+		gbc.gridx = 0;
+
+		JLabel lblFormTitle = new JLabel("Process Parameters");
+		lblFormTitle.setFont(new Font("SansSerif", Font.BOLD, 17));
+		lblFormTitle.setForeground(INK_PRIMARY);
+		gbc.gridy = 0;
+		gbc.insets = new Insets(0, 0, 12, 0);
+		formPanel.add(lblFormTitle, gbc);
+
+		gbc.gridy = 1;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Process IDs"), gbc);
+		gbc.gridy = 2;
+		gbc.insets = new Insets(0, 0, 10, 0);
+		txtSjfPids = createStyledTextField("P1, P2, P3, P4");
+		formPanel.add(txtSjfPids, gbc);
+
+		gbc.gridy = 3;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Arrival Times"), gbc);
+		gbc.gridy = 4;
+		gbc.insets = new Insets(0, 0, 10, 0);
+		txtSjfArrivals = createStyledTextField("");
+		formPanel.add(txtSjfArrivals, gbc);
+
+		gbc.gridy = 5;
+		gbc.insets = new Insets(2, 0, 4, 0);
+		formPanel.add(createFieldLabel("Burst Times"), gbc);
+		gbc.gridy = 6;
+		gbc.insets = new Insets(0, 0, 14, 0);
+		txtSjfBursts = createStyledTextField("");
+		formPanel.add(txtSjfBursts, gbc);
+
+		PillButton btnCompute = new PillButton("Compute SJF", INK_PRIMARY, INK_PRIMARY_HOVER, Color.WHITE, 10);
+		btnCompute.setPreferredSize(new Dimension(0, 42));
+		btnCompute.addActionListener(e -> runSjfSimulation());
+
+		PillButton btnClear = new PillButton("Reset / Clear", BG_SURFACE, BG_PILL, INK_SECONDARY, 10, BORDER_HAIRLINE);
+		btnClear.setPreferredSize(new Dimension(0, 36));
+		btnClear.addActionListener(e -> clearSjfFields());
+
+		gbc.gridy = 7;
+		gbc.insets = new Insets(2, 0, 8, 0);
+		formPanel.add(btnCompute, gbc);
+
+		gbc.gridy = 8;
+		gbc.insets = new Insets(0, 0, 0, 0);
+		formPanel.add(btnClear, gbc);
+
+		inputCard.add(formPanel, BorderLayout.NORTH);
+		panel.add(inputCard, BorderLayout.WEST);
+
+		// Right Output Area
+		JPanel rightArea = new JPanel(new BorderLayout(0, 14));
+		rightArea.setOpaque(false);
+
+		JPanel kpiRow = new JPanel(new GridLayout(1, 3, 14, 0));
+		kpiRow.setOpaque(false);
+
+		lblKpiAvgWait = new JLabel("—");
+		lblKpiAvgTat = new JLabel("—");
+		lblKpiTotalTime = new JLabel("—");
+
+		kpiRow.add(createKpiCard("AVG WAITING TIME", lblKpiAvgWait, INK_PRIMARY));
+		kpiRow.add(createKpiCard("AVG TURNAROUND TIME", lblKpiAvgTat, ACCENT_COBALT));
+		kpiRow.add(createKpiCard("TOTAL CPU TIME", lblKpiTotalTime, ACCENT_TEAL));
+
+		rightArea.add(kpiRow, BorderLayout.NORTH);
+
+		JPanel visualsGrid = new JPanel(new GridLayout(2, 1, 0, 14));
+		visualsGrid.setOpaque(false);
+
+		RoundedContainer ganttCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		ganttCard.setLayout(new BorderLayout(0, 4));
+		ganttCard.setBorder(new EmptyBorder(14, 18, 14, 18));
+
+		JLabel lblGanttTitle = new JLabel("GANTT CHART TIMELINE");
+		lblGanttTitle.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblGanttTitle.setForeground(INK_TERTIARY);
+		ganttCard.add(lblGanttTitle, BorderLayout.NORTH);
+
+		sjfGanttPanel = new SjfGanttPanel();
+		ganttCard.add(sjfGanttPanel, BorderLayout.CENTER);
+
+		RoundedContainer logCard = new RoundedContainer(18, BG_SURFACE, BORDER_HAIRLINE);
+		logCard.setLayout(new BorderLayout(0, 8));
+		logCard.setBorder(new EmptyBorder(14, 18, 14, 18));
+
+		JLabel lblLogTitle = new JLabel("EXECUTION ORDER & PROCESS METRICS");
+		lblLogTitle.setFont(new Font("SansSerif", Font.BOLD, 10));
+		lblLogTitle.setForeground(INK_TERTIARY);
+		logCard.add(lblLogTitle, BorderLayout.NORTH);
+
+		txtSjfOutput = new JTextArea();
+		txtSjfOutput.setEditable(false);
+		txtSjfOutput.setFont(new Font("Consolas", Font.PLAIN, 13));
+		txtSjfOutput.setForeground(INK_PRIMARY);
+		txtSjfOutput.setBackground(BG_CANVAS);
+		txtSjfOutput.setBorder(new EmptyBorder(10, 12, 10, 12));
+
+		JScrollPane scrollOutput = new JScrollPane(txtSjfOutput);
+		scrollOutput.setBorder(BorderFactory.createLineBorder(BORDER_HAIRLINE));
+		logCard.add(scrollOutput, BorderLayout.CENTER);
+
+		visualsGrid.add(ganttCard);
+		visualsGrid.add(logCard);
+		rightArea.add(visualsGrid, BorderLayout.CENTER);
+
+		panel.add(rightArea, BorderLayout.CENTER);
+		return panel;
+	}
+
+	private void runSjfSimulation() {
+		try {
+			String atText = txtSjfArrivals.getText().trim();
+			String btText = txtSjfBursts.getText().trim();
+
+			if (atText.isEmpty() || btText.isEmpty()) {
+				showError("Arrival Times and Burst Times cannot be empty.");
+				return;
+			}
+
+			String[] atParts = atText.split("[,\\s]+");
+			String[] btParts = btText.split("[,\\s]+");
+
+			if (atParts.length != btParts.length) {
+				showError("Arrival Times (" + atParts.length + ") and Burst Times (" + btParts.length + ") must have the same count.");
+				return;
+			}
+
+			String pidText = txtSjfPids.getText().trim();
+			String[] pidParts = pidText.isEmpty() ? new String[0] : pidText.split("[,\\s]+");
+
+			List<Main_SJF.Process> input = new ArrayList<>();
+			for (int i = 0; i < btParts.length; i++) {
+				int at = Integer.parseInt(atParts[i]);
+				int bt = Integer.parseInt(btParts[i]);
+				if (at < 0) {
+					showError("Arrival Time must be 0 or greater (found " + at + ").");
+					return;
+				}
+				if (bt <= 0) {
+					showError("Burst Time must be greater than 0 (found " + bt + ").");
+					return;
+				}
+				String pid = (i < pidParts.length && !pidParts[i].isEmpty()) ? pidParts[i] : ("P" + (i + 1));
+				input.add(new Main_SJF.Process(pid, at, bt));
+			}
+
+			Main_SJF sjf = new Main_SJF(input);
+			sjf.computeSJF();
+
+			lblKpiAvgWait.setText(String.format("%.2f u", sjf.getAvgWaitingTime()));
+			lblKpiAvgTat.setText(String.format("%.2f u", sjf.getAvgTurnaroundTime()));
+			lblKpiTotalTime.setText(sjf.getTotalTime() + " u");
+
+			StringBuilder sb = new StringBuilder();
+			sb.append("Execution Order:\n");
+			List<Main_SJF.Process> order = sjf.getExecutionOrder();
+			for (int i = 0; i < order.size(); i++) {
+				if (i > 0) sb.append(" -> ");
+				sb.append(order.get(i).pid);
+			}
+			sb.append("\n\nPID    AT    BT    ST    CT    TAT    WT\n");
+			sb.append("---------------------------------------\n");
+			for (Main_SJF.Process p : sjf.getProcesses()) {
+				sb.append(String.format("%-6s %-5d %-5d %-5d %-5d %-6d %-5d%n",
+						p.pid, p.arrivalTime, p.burstTime, p.startTime,
+						p.completionTime, p.turnaroundTime, p.waitingTime));
+			}
+			sb.append(String.format("%nAverage Waiting Time    = %.2f%n", sjf.getAvgWaitingTime()));
+			sb.append(String.format("Average Turnaround Time = %.2f%n", sjf.getAvgTurnaroundTime()));
+
+			txtSjfOutput.setText(sb.toString());
+			txtSjfOutput.setCaretPosition(0);
+
+			sjfGanttPanel.setBlocks(sjf.getGanttChart(), sjf.getTotalTime());
+
+		} catch (NumberFormatException ex) {
+			showError("Invalid input detected. Please enter whole numbers for Arrival and Burst times.");
+		}
+	}
+
+	private void loadSjfSampleData() {
+		txtSjfPids.setText("P1, P2, P3, P4");
+		txtSjfArrivals.setText("0, 2, 4, 5");
+		txtSjfBursts.setText("6, 4, 2, 3");
+	}
+
+	private void clearSjfFields() {
+		txtSjfPids.setText("P1, P2, P3, P4");
+		txtSjfArrivals.setText("");
+		txtSjfBursts.setText("");
+		txtSjfOutput.setText("");
+		lblKpiAvgWait.setText("—");
+		lblKpiAvgTat.setText("—");
+		lblKpiTotalTime.setText("—");
+		sjfGanttPanel.clearBlocks();
+	}
+
+	private class SjfGanttPanel extends JPanel {
+		private List<Main_SJF.GanttBlock> blocks = new ArrayList<>();
+		private int totalTime = 0;
+
+		public SjfGanttPanel() {
+			setOpaque(false);
+		}
+
+		public void setBlocks(List<Main_SJF.GanttBlock> blocks, int totalTime) {
+			this.blocks = blocks;
+			this.totalTime = totalTime;
+			repaint();
+		}
+
+		public void clearBlocks() {
+			this.blocks = new ArrayList<>();
+			this.totalTime = 0;
+			repaint();
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			super.paintComponent(g);
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+			if (blocks == null || blocks.isEmpty() || totalTime <= 0) {
+				g2.setColor(INK_TERTIARY);
+				g2.setFont(new Font("SansSerif", Font.PLAIN, 13));
+				String msg = "Enter Arrival & Burst times or click 'Load Sample' and 'Compute SJF' to draw the Gantt chart.";
+				FontMetrics fm = g2.getFontMetrics();
+				g2.drawString(msg, Math.max(20, (getWidth() - fm.stringWidth(msg)) / 2), getHeight() / 2);
+				g2.dispose();
+				return;
+			}
+
+			int padX = 24;
+			int barY = Math.max(24, (getHeight() - 56) / 2);
+			int barH = 42;
+			int availW = Math.max(10, getWidth() - padX * 2);
+
+			Color[] palette = {
+				new Color(219, 234, 254),
+				new Color(204, 251, 241),
+				new Color(237, 233, 254),
+				new Color(254, 243, 199)
+			};
+
+			int colorIdx = 0;
+			g2.setFont(new Font("SansSerif", Font.BOLD, 12));
+			for (Main_SJF.GanttBlock b : blocks) {
+				int x1 = padX + (int) (((double) b.startTime / totalTime) * availW);
+				int x2 = padX + (int) (((double) b.endTime / totalTime) * availW);
+				int w = Math.max(2, x2 - x1);
+
+				boolean isIdle = "IDLE".equals(b.pid);
+				g2.setColor(isIdle ? BG_PILL : palette[colorIdx++ % palette.length]);
+				g2.fill(new RoundRectangle2D.Float(x1, barY, w, barH, 8, 8));
+
+				g2.setColor(isIdle ? INK_TERTIARY : INK_PRIMARY);
+				g2.draw(new RoundRectangle2D.Float(x1, barY, w, barH, 8, 8));
+
+				String label = b.pid + " (" + (b.endTime - b.startTime) + ")";
+				FontMetrics fm = g2.getFontMetrics();
+				if (fm.stringWidth(label) <= w - 6) {
+					g2.drawString(label, x1 + (w - fm.stringWidth(label)) / 2, barY + barH / 2 + 4);
+				} else if (fm.stringWidth(b.pid) <= w - 4) {
+					g2.drawString(b.pid, x1 + (w - fm.stringWidth(b.pid)) / 2, barY + barH / 2 + 4);
+				}
+
+				g2.setFont(new Font("Consolas", Font.PLAIN, 11));
+				g2.setColor(INK_SECONDARY);
+				g2.drawString(String.valueOf(b.startTime), x1 - 4, barY + barH + 16);
+				g2.setFont(new Font("SansSerif", Font.BOLD, 12));
+			}
+
+			g2.setFont(new Font("Consolas", Font.PLAIN, 11));
+			g2.setColor(INK_SECONDARY);
+			g2.drawString(String.valueOf(totalTime), padX + availW - 6, barY + barH + 16);
+
+			g2.dispose();
+		}
+	}
+	
 	private JPanel createScanPanel() {
 		JPanel panel = new JPanel(new BorderLayout(18, 18));
 		panel.setOpaque(false);
