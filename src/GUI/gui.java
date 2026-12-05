@@ -3,6 +3,7 @@ package GUI;
 import CPUScheduling.PRIO.Main_PRIO;
 import CPUScheduling.SJF.Main_SJF;
 import DiskManagement.SCAN.Main_SCAN;
+import DiskManagement.SSTF.Main_SSTF;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -106,7 +107,7 @@ public class gui extends JFrame {
 		mainContentPanel.add(createSjfPanel(), "SJF");
 		mainContentPanel.add(createPrioPanel(), "PRIO");
 		mainContentPanel.add(createScanPanel(), "SCAN");
-		//mainContentPanel.add(createSSTFPanel(), "SSTF");
+		mainContentPanel.add(createSSTFPanel(), "SSTF");
 		mainContentPanel.add(createAboutPanel(), "ABOUT");
 		mainContentPanel.add(createPlaceholderPanel(), "PLACEHOLDER");
 
