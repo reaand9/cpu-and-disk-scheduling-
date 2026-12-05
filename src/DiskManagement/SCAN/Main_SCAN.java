@@ -1,6 +1,6 @@
 package DiskManagement.SCAN;
 
-// -- Assigned Member: Andrea Venice R. Virador -- //
+/* -- Assigned Member: Andrea Venice R. Virador -- */
 
 import java.util.*;
 public class Main_SCAN {
